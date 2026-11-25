@@ -14,9 +14,49 @@ export interface WorkerLike {
   postMessage(message: any): void;
   addEventListener?(type: 'message' | 'error', listener: (event: any) => void): void;
   removeEventListener?(type: 'message' | 'error', listener: (event: any) => void): void;
-  onmessage?: ((event: { data: any }) => void) | null;
+  onmessage?: ((event: any) => void) | null;
   onerror?: ((event: any) => void) | null;
+  onmessageerror?: ((event: any) => void) | null;
   terminate(): void;
+}
+
+/**
+ * Formats browser ErrorEvent, Event, or Error objects into meaningful user-facing diagnostics.
+ */
+export function formatWorkerError(err: any): string {
+  if (!err) return 'Unknown worker error occurred.';
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return err.message;
+
+  const parts: string[] = [];
+
+  if (err.message && typeof err.message === 'string') {
+    parts.push(err.message);
+  } else if (err.error && typeof err.error.message === 'string') {
+    parts.push(err.error.message);
+  }
+
+  const filename = err.filename || err.error?.filename;
+  const lineno = err.lineno ?? err.error?.lineno;
+  const colno = err.colno ?? err.error?.colno;
+
+  if (filename) {
+    const fileBase = String(filename).split('/').pop()?.split('\\').pop() || String(filename);
+    const loc = lineno ? (colno ? `:${lineno}:${colno}` : `:${lineno}`) : '';
+    parts.push(`at ${fileBase}${loc}`);
+  } else if (lineno) {
+    parts.push(`at line ${lineno}${colno ? `:${colno}` : ''}`);
+  }
+
+  if (parts.length > 0) {
+    return parts.join(' ');
+  }
+
+  if (err.type === 'error') {
+    return 'Worker failed to load or initialize (script load failure, MIME type mismatch, or network error).';
+  }
+
+  return String(err);
 }
 
 export interface WorkerBridgeOptions {
@@ -63,10 +103,9 @@ export class WorkerBridge {
       return this.options.workerFactory();
     }
 
-    const WorkerCtor = (globalThis as any).Worker;
-    if (typeof WorkerCtor !== 'undefined') {
+    if (typeof Worker !== 'undefined') {
       try {
-        return new WorkerCtor(new URL('./execution.worker.js', import.meta.url), {
+        return new Worker(new URL('./execution.worker.ts', import.meta.url), {
           type: 'module'
         });
       } catch {
@@ -122,10 +161,22 @@ export class WorkerBridge {
         const { reject, timer } = this.pending;
         if (timer) clearTimeout(timer);
         this.pending = null;
-        reject(new Error(`Execution worker encountered an error: ${err?.message || err}`));
+        reject(new Error(`Execution worker encountered an error: ${formatWorkerError(err)}`));
       }
       this.terminateCurrentWorker();
     };
+
+    if ('onmessageerror' in worker || typeof (worker as any).onmessageerror !== 'undefined') {
+      (worker as any).onmessageerror = (err: any) => {
+        if (this.pending) {
+          const { reject, timer } = this.pending;
+          if (timer) clearTimeout(timer);
+          this.pending = null;
+          reject(new Error(`Worker message serialization error: ${formatWorkerError(err)}`));
+        }
+        this.terminateCurrentWorker();
+      };
+    }
   }
 
   /**
