@@ -18,18 +18,21 @@ describe('M7 Execution Studio Workspace Integration', () => {
     useWorkspaceStore.getState().resetExecution();
   });
 
-  it('defaults to studio workspace view and supports view mode transitions', () => {
+  it('defaults to primary workspace view and supports view mode transitions', () => {
     const store = useWorkspaceStore.getState();
-    expect(store.workspaceView).toBe('studio');
+    expect(store.workspaceView).toBe('code');
 
-    store.setWorkspaceView('classic');
-    expect(useWorkspaceStore.getState().workspaceView).toBe('classic');
+    store.setWorkspaceView('visualise');
+    expect(useWorkspaceStore.getState().workspaceView).toBe('visualise');
 
-    store.setWorkspaceView('focus');
-    expect(useWorkspaceStore.getState().workspaceView).toBe('focus');
+    store.setWorkspaceView('inspect');
+    expect(useWorkspaceStore.getState().workspaceView).toBe('inspect');
 
-    store.setWorkspaceView('studio');
-    expect(useWorkspaceStore.getState().workspaceView).toBe('studio');
+    store.setWorkspaceView('console');
+    expect(useWorkspaceStore.getState().workspaceView).toBe('console');
+
+    store.setWorkspaceView('code');
+    expect(useWorkspaceStore.getState().workspaceView).toBe('code');
   });
 
   it('synchronizes Execution Studio visual state with playback stepping', async () => {

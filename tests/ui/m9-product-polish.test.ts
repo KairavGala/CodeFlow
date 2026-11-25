@@ -9,7 +9,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useOnboardingStore } from '../../src/store/onboardingStore.js';
 import { useWorkspaceStore } from '../../src/store/workspaceStore.js';
-import { useAcademyStore } from '../../src/store/academyStore.js';
 import { classifyProviderError } from '../../server/services/ai-errors.js';
 
 describe('CodeFlow M9 — Product Polish & UX Architecture', () => {
@@ -75,14 +74,14 @@ describe('CodeFlow M9 — Product Polish & UX Architecture', () => {
   });
 
   describe('View Switching & State Preservation', () => {
-    it('should switch between Academy, Studio, and Inspector without erasing code or execution state', async () => {
+    it('should switch between Code, Visualise, Inspect, and Console views without erasing code or execution state', async () => {
       const wsStore = useWorkspaceStore.getState();
-      const testCode = 'let score = 42;\nscore = score + 8;';
+      const testCode = 'let score = 42;\nscore = score + 8;\nconsole.log(score);';
 
       // Load code and set view
       wsStore.loadExample(testCode);
-      wsStore.setWorkspaceView('studio');
-      expect(useWorkspaceStore.getState().workspaceView).toBe('studio');
+      wsStore.setWorkspaceView('code');
+      expect(useWorkspaceStore.getState().workspaceView).toBe('code');
       expect(useWorkspaceStore.getState().sourceCode).toBe(testCode);
 
       // Execute code
@@ -90,32 +89,36 @@ describe('CodeFlow M9 — Product Polish & UX Architecture', () => {
       expect(useWorkspaceStore.getState().session).not.toBeNull();
       expect(useWorkspaceStore.getState().totalSteps).toBeGreaterThan(0);
 
-      // Switch to Academy
-      useWorkspaceStore.getState().setWorkspaceView('academy');
-      expect(useWorkspaceStore.getState().workspaceView).toBe('academy');
-      // Verify workspace session and source code were preserved!
+      // Switch to Visualise view
+      useWorkspaceStore.getState().setWorkspaceView('visualise');
+      expect(useWorkspaceStore.getState().workspaceView).toBe('visualise');
       expect(useWorkspaceStore.getState().sourceCode).toBe(testCode);
       expect(useWorkspaceStore.getState().session).not.toBeNull();
 
-      // Switch to Classic Inspector
-      useWorkspaceStore.getState().setWorkspaceView('classic');
-      expect(useWorkspaceStore.getState().workspaceView).toBe('classic');
+      // Switch to Inspect view
+      useWorkspaceStore.getState().setWorkspaceView('inspect');
+      expect(useWorkspaceStore.getState().workspaceView).toBe('inspect');
       expect(useWorkspaceStore.getState().sourceCode).toBe(testCode);
       expect(useWorkspaceStore.getState().session).not.toBeNull();
-    });
 
-    it('should preserve Academy lesson selection and progress across views', () => {
-      const academyStore = useAcademyStore.getState();
-      academyStore.selectLesson('control-flow-2');
+      // Switch to Console view
+      useWorkspaceStore.getState().setWorkspaceView('console');
+      expect(useWorkspaceStore.getState().workspaceView).toBe('console');
+      expect(useWorkspaceStore.getState().sourceCode).toBe(testCode);
+      expect(useWorkspaceStore.getState().session).not.toBeNull();
 
-      expect(useAcademyStore.getState().currentLessonId).toBe('control-flow-2');
+      // Switch back to Code view
+      useWorkspaceStore.getState().setWorkspaceView('code');
+      expect(useWorkspaceStore.getState().workspaceView).toBe('code');
+      expect(useWorkspaceStore.getState().sourceCode).toBe(testCode);
+      expect(useWorkspaceStore.getState().session).not.toBeNull();
 
-      // Switch main workspace view to studio and back
-      useWorkspaceStore.getState().setWorkspaceView('studio');
-      expect(useWorkspaceStore.getState().workspaceView).toBe('studio');
-
-      useWorkspaceStore.getState().setWorkspaceView('academy');
-      expect(useAcademyStore.getState().currentLessonId).toBe('control-flow-2');
+      // Toggle bottom drawer
+      expect(useWorkspaceStore.getState().isBottomDrawerOpen).toBe(false);
+      useWorkspaceStore.getState().toggleBottomDrawer();
+      expect(useWorkspaceStore.getState().isBottomDrawerOpen).toBe(true);
+      useWorkspaceStore.getState().toggleBottomDrawer();
+      expect(useWorkspaceStore.getState().isBottomDrawerOpen).toBe(false);
     });
   });
 

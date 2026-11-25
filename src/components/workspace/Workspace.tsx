@@ -1,8 +1,11 @@
 /**
- * CodeFlow — Main Workspace Container Component
+ * CodeFlow — Main Workspace Container Component (Redesigned)
  * 
- * Orchestrates multi-panel desktop layout connecting Code Editor,
- * Scopes/Stack/Heap inspector tabs, Console output, and Timeline scrubber.
+ * Spacious, tab-driven visual execution workspace supporting:
+ * 1. CODE: Monaco Editor & Execution Studio side-by-side with collapsible bottom drawer
+ * 2. VISUALISE: Dedicated full-width Execution Studio canvas
+ * 3. INSPECT: Full-size Scopes, Call Stack & Heap Memory state inspection
+ * 4. CONSOLE: Full-size standard output and error diagnostic terminal
  */
 
 import React, { useEffect } from 'react';
@@ -10,27 +13,42 @@ import { Navbar } from '../navigation/Navbar.js';
 import { PlaybackBar } from '../controls/PlaybackBar.js';
 import { ErrorBanner } from '../common/ErrorBanner.js';
 import { CodeEditor } from '../editor/CodeEditor.js';
-import { InspectorPanel } from '../panels/InspectorPanel.js';
 import { ExecutionStudio } from '../studio/ExecutionStudio.js';
+import { InspectView } from '../panels/InspectView.js';
+import { ConsoleView } from '../panels/ConsoleView.js';
 import { ConsolePanel } from '../panels/ConsolePanel.js';
 import { Timeline } from '../panels/Timeline.js';
 import { AIAssistantPanel } from '../assistant/AIAssistantPanel.js';
-import { Academy } from '../academy/Academy.js';
 import { OnboardingModal } from '../common/OnboardingModal.js';
 import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal.js';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { useAiStore } from '../../store/aiStore.js';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
+import {
+  ChevronUp,
+  ChevronDown,
+  Terminal,
+  Activity,
+  Layers
+} from 'lucide-react';
 
 export const Workspace: React.FC = () => {
   const isAiOpen = useAiStore((s) => s.isOpen);
+  const toggleAi = useAiStore((s) => s.togglePanel);
   const workspaceView = useWorkspaceStore((s) => s.workspaceView);
   const setWorkspaceView = useWorkspaceStore((s) => s.setWorkspaceView);
+  const isBottomDrawerOpen = useWorkspaceStore((s) => s.isBottomDrawerOpen);
+  const toggleBottomDrawer = useWorkspaceStore((s) => s.toggleBottomDrawer);
   const runExecution = useWorkspaceStore((s) => s.runExecution);
   const resetExecution = useWorkspaceStore((s) => s.resetExecution);
   const toggleShortcuts = useOnboardingStore((s) => s.toggleShortcuts);
 
-  // Global Keyboard Shortcuts (Ctrl+Enter, Ctrl+Shift+R, Alt+1/2/3, ?)
+  const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
+  const currentStep = useWorkspaceStore((s) => s.currentStep);
+  const totalSteps = useWorkspaceStore((s) => s.totalSteps);
+  const logCount = currentSnapshot?.consoleOutput?.length || 0;
+
+  // Global Keyboard Shortcuts (Ctrl+Enter, Ctrl+Shift+R, Ctrl+I, Alt+1/2/3/4, ?)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -42,6 +60,13 @@ export const Workspace: React.FC = () => {
       if (e.key === '?' && !isInput && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         toggleShortcuts();
+        return;
+      }
+
+      // Toggle AI Assistant with Ctrl+I
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I') && !e.shiftKey) {
+        e.preventDefault();
+        toggleAi();
         return;
       }
 
@@ -59,30 +84,41 @@ export const Workspace: React.FC = () => {
         return;
       }
 
-      // Mode switching with Alt+1, Alt+2, Alt+3
+      // Primary view switching with Alt+1, Alt+2, Alt+3, Alt+4
       if (e.altKey && e.key === '1') {
         e.preventDefault();
-        setWorkspaceView('academy');
+        setWorkspaceView('code');
         return;
       }
       if (e.altKey && e.key === '2') {
         e.preventDefault();
-        setWorkspaceView('studio');
+        setWorkspaceView('visualise');
         return;
       }
       if (e.altKey && e.key === '3') {
         e.preventDefault();
-        setWorkspaceView('classic');
+        setWorkspaceView('inspect');
+        return;
+      }
+      if (e.altKey && e.key === '4') {
+        e.preventDefault();
+        setWorkspaceView('console');
         return;
       }
     };
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [runExecution, resetExecution, setWorkspaceView, toggleShortcuts]);
+  }, [runExecution, resetExecution, setWorkspaceView, toggleShortcuts, toggleAi]);
 
-  const isFocusMode = workspaceView === 'focus';
-  const isStudioMode = workspaceView === 'studio';
+  // View normalization
+  const isCodeView = workspaceView === 'code';
+  const isVisualiseView =
+    workspaceView === 'visualise' ||
+    workspaceView === 'studio' ||
+    workspaceView === 'focus';
+  const isInspectView = workspaceView === 'inspect' || workspaceView === 'classic';
+  const isConsoleView = workspaceView === 'console';
 
   return (
     <div
@@ -98,116 +134,171 @@ export const Workspace: React.FC = () => {
       {/* 1. Header Navigation */}
       <Navbar />
 
-      {/* When in Academy Mode: Render Dedicated Academy Experience */}
-      {workspaceView === 'academy' ? (
-        <main style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden', position: 'relative' }}>
-          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            <Academy />
-          </div>
-          {isAiOpen && (
-            <div className="ai-panel-wrapper" style={{ padding: '8px 8px 8px 0' }}>
-              <AIAssistantPanel />
-            </div>
-          )}
-        </main>
-      ) : (
-        <>
-          {/* 2. Playback Stepping Controls */}
-          <PlaybackBar />
+      {/* 2. Playback Stepping Controls */}
+      <PlaybackBar />
 
-          {/* 3. Error Diagnostic Banner (if active) */}
-          <ErrorBanner />
+      {/* 3. Error Diagnostic Banner (if active) */}
+      <ErrorBanner />
 
-          {/* 4. Main Multi-Panel Workspace */}
-          <main
+      {/* 4. Main Multi-Panel Workspace */}
+      <main
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '8px',
+          gap: '6px',
+          overflow: 'hidden'
+        }}
+      >
+        {/* VIEW 1: CODE (Editor + Studio Split with Collapsible Drawer) */}
+        {isCodeView && (
+          <div
             style={{
               flex: 1,
               minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
-              padding: '8px',
-              gap: '8px',
+              gap: '6px',
               overflow: 'hidden'
             }}
           >
-            {/* Upper Split */}
+            {/* Upper Split: Code Editor (44%) + Execution Studio (56%) */}
             <div
+              className="workspace-code-split"
               style={{
-                flex: '1 1 65%',
+                flex: 1,
                 minHeight: 0,
                 display: 'flex',
-                gap: '8px'
+                gap: '8px',
+                overflow: 'hidden'
               }}
             >
-              {/* Left: Code Editor (Hidden in Focus Mode) */}
-              {!isFocusMode && (
-                <div
-                  style={{
-                    flex: isStudioMode
-                      ? (isAiOpen ? '1 1 34%' : '1 1 42%')
-                      : (isAiOpen ? '1 1 38%' : '1 1 54%'),
-                    minWidth: '280px',
-                    height: '100%'
-                  }}
-                >
-                  <CodeEditor />
-                </div>
-              )}
-
-              {/* Center: Execution Studio OR Classic Inspector */}
+              {/* Left: Code Editor */}
               <div
                 style={{
-                  flex: isFocusMode
-                    ? '1 1 100%'
-                    : isStudioMode
-                    ? (isAiOpen ? '1 1 42%' : '1 1 58%')
-                    : (isAiOpen ? '1 1 32%' : '1 1 46%'),
-                  minWidth: 0,
-                  height: '100%'
+                  flex: '1 1 44%',
+                  minWidth: '280px',
+                  height: '100%',
+                  overflow: 'hidden'
                 }}
               >
-                {isStudioMode || isFocusMode ? (
-                  <ExecutionStudio
-                    isFocusMode={isFocusMode}
-                    onToggleFocusMode={() =>
-                      setWorkspaceView(isFocusMode ? 'studio' : 'focus')
-                    }
-                  />
-                ) : (
-                  <InspectorPanel />
-                )}
+                <CodeEditor />
               </div>
 
-              {/* Right: AI Learning Assistant Panel (Hidden in Focus Mode) */}
-              {isAiOpen && !isFocusMode && (
-                <div className="ai-panel-wrapper">
-                  <AIAssistantPanel />
+              {/* Right: Live Visualisation Studio */}
+              <div
+                style={{
+                  flex: '1 1 56%',
+                  minWidth: '320px',
+                  height: '100%',
+                  overflow: 'hidden'
+                }}
+              >
+                <ExecutionStudio />
+              </div>
+            </div>
+
+            {/* Lower Area: Collapsible Console & Timeline Drawer */}
+            <div
+              style={{
+                flexShrink: 0,
+                backgroundColor: '#0a0e17',
+                border: '1px solid #1e293b',
+                borderRadius: '6px',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column'
+              }}
+            >
+              {/* Drawer Toggle Header Strip */}
+              <div
+                onClick={toggleBottomDrawer}
+                style={{
+                  height: '28px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '0 10px',
+                  backgroundColor: '#0c1220',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  fontSize: '11px',
+                  color: '#94a3b8'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Terminal size={12} color="#34d399" />
+                    <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Console:</span>
+                    <span>{logCount} {logCount === 1 ? 'log' : 'logs'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Activity size={12} color="#38bdf8" />
+                    <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Timeline:</span>
+                    <span>Step {currentStep + 1} of {totalSteps || 1}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#38bdf8', fontWeight: 600 }}>
+                  <span>{isBottomDrawerOpen ? 'Collapse Drawer' : 'Expand Timeline & Console'}</span>
+                  {isBottomDrawerOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                </div>
+              </div>
+
+              {/* Drawer Content (Shown when expanded) */}
+              {isBottomDrawerOpen && (
+                <div
+                  style={{
+                    height: '170px',
+                    display: 'flex',
+                    gap: '6px',
+                    padding: '6px',
+                    borderTop: '1px solid #1e293b',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
+                    <ConsolePanel />
+                  </div>
+                  <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
+                    <Timeline />
+                  </div>
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            {/* Lower Split: Console (Left) & Execution Timeline (Right) */}
-            <div
-              style={{
-                flex: '0 0 170px',
-                minHeight: '130px',
-                maxHeight: '220px',
-                display: 'flex',
-                gap: '8px'
-              }}
-            >
-              {/* Bottom Left: Console Output */}
-              <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
-                <ConsolePanel />
-              </div>
+        {/* VIEW 2: VISUALISE (Full-Width Dedicated Visualisation Studio) */}
+        {isVisualiseView && (
+          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+            <ExecutionStudio isFocusMode={true} />
+          </div>
+        )}
 
-              {/* Bottom Right: Timeline Scrubber */}
-              <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
-                <Timeline />
-              </div>
-            </div>
-          </main>
-        </>
+        {/* VIEW 3: INSPECT (Full-Width Dedicated Runtime Inspector) */}
+        {isInspectView && (
+          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+            <InspectView />
+          </div>
+        )}
+
+        {/* VIEW 4: CONSOLE (Full-Width Dedicated Console Terminal) */}
+        {isConsoleView && (
+          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+            <ConsoleView />
+          </div>
+        )}
+      </main>
+
+      {/* Floating Secondary AI Assistant Panel (Drawer Overlay) */}
+      {isAiOpen && (
+        <div className="ai-panel-wrapper">
+          <AIAssistantPanel />
+        </div>
       )}
 
       {/* Onboarding Walkthrough Dialog */}

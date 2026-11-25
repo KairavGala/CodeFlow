@@ -20,9 +20,11 @@ import {
   Sparkles,
   Activity,
   Sliders,
-  GraduationCap,
   Keyboard,
-  HelpCircle
+  HelpCircle,
+  Code2,
+  Layers,
+  Terminal
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -30,6 +32,7 @@ export const Navbar: React.FC = () => {
   const status = useWorkspaceStore((s) => s.status);
   const totalSteps = useWorkspaceStore((s) => s.totalSteps);
   const currentStep = useWorkspaceStore((s) => s.currentStep);
+  const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const error = useWorkspaceStore((s) => s.error);
   const runExecution = useWorkspaceStore((s) => s.runExecution);
   const resetExecution = useWorkspaceStore((s) => s.resetExecution);
@@ -40,6 +43,8 @@ export const Navbar: React.FC = () => {
   const toggleAiPanel = useAiStore((s) => s.togglePanel);
   const openOnboarding = useOnboardingStore((s) => s.openOnboarding);
   const openShortcuts = useOnboardingStore((s) => s.openShortcuts);
+
+  const logCount = currentSnapshot?.consoleOutput?.length || 0;
 
   return (
     <header
@@ -143,14 +148,14 @@ export const Navbar: React.FC = () => {
         )}
 
         {!isExecuting && status === 'ready' && (
-          <div className="badge badge-emerald hide-on-tablet" style={{ gap: '6px', padding: '3px 8px' }}>
+          <div className="badge badge-emerald navbar-status-badge hide-on-tablet" style={{ gap: '6px', padding: '3px 8px' }}>
             <CheckCircle2 size={12} />
             <span>Ready ({totalSteps} steps)</span>
           </div>
         )}
 
         {!isExecuting && status === 'error' && (
-          <div className="badge badge-rose hide-on-tablet" style={{ gap: '6px', padding: '3px 8px' }}>
+          <div className="badge badge-rose navbar-status-badge hide-on-tablet" style={{ gap: '6px', padding: '3px 8px' }}>
             <AlertTriangle size={12} />
             <span>{error?.name || 'Error'}</span>
           </div>
@@ -160,76 +165,108 @@ export const Navbar: React.FC = () => {
           <span className="navbar-status-badge" style={{ fontSize: '11px', color: '#64748b' }}>Ready to execute</span>
         )}
 
-        {/* Workspace View Mode Selector */}
+        {/* Primary Workspace View Tabs */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            backgroundColor: '#111827',
+            backgroundColor: '#0c1220',
             padding: '2px',
-            borderRadius: '6px',
-            border: '1px solid #1f2937'
+            borderRadius: '7px',
+            border: '1px solid #1e293b'
           }}
         >
           <button
-            onClick={() => setWorkspaceView('academy')}
-            title="CodeFlow Academy (Guided Learning & Challenges)"
+            onClick={() => setWorkspaceView('code')}
+            title="Code View: Editor & Visualisation Split (Alt+1)"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
-              padding: '3px 8px',
+              gap: '5px',
+              padding: '3px 9px',
               fontSize: '11px',
               fontWeight: 600,
-              backgroundColor: workspaceView === 'academy' ? '#0284c7' : 'transparent',
-              color: workspaceView === 'academy' ? '#ffffff' : '#94a3b8',
+              backgroundColor: workspaceView === 'code' ? '#0284c7' : 'transparent',
+              color: workspaceView === 'code' ? '#ffffff' : '#94a3b8',
               border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
+              borderRadius: '5px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
             }}
           >
-            <GraduationCap size={12} />
-            <span className="navbar-mode-text">Academy</span>
+            <Code2 size={12} />
+            <span className="navbar-mode-text">Code</span>
           </button>
+
           <button
-            onClick={() => setWorkspaceView('studio')}
-            title="Execution Studio (Interactive Visual Learning)"
+            onClick={() => setWorkspaceView('visualise')}
+            title="Visualise View: Dedicated Full-Width Visualisation Studio (Alt+2)"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
-              padding: '3px 8px',
+              gap: '5px',
+              padding: '3px 9px',
               fontSize: '11px',
               fontWeight: 600,
-              backgroundColor: workspaceView === 'studio' || workspaceView === 'focus' ? '#0284c7' : 'transparent',
-              color: workspaceView === 'studio' || workspaceView === 'focus' ? '#ffffff' : '#94a3b8',
+              backgroundColor: workspaceView === 'visualise' || workspaceView === 'studio' || workspaceView === 'focus' ? '#0284c7' : 'transparent',
+              color: workspaceView === 'visualise' || workspaceView === 'studio' || workspaceView === 'focus' ? '#ffffff' : '#94a3b8',
               border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
+              borderRadius: '5px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
             }}
           >
-            <Activity size={11} />
-            <span className="navbar-mode-text">Studio</span>
+            <Activity size={12} />
+            <span className="navbar-mode-text">Visualise</span>
           </button>
+
           <button
-            onClick={() => setWorkspaceView('classic')}
-            title="Classic Debugger Inspector"
+            onClick={() => setWorkspaceView('inspect')}
+            title="Inspect View: Full-Size Scopes, Call Stack & Heap (Alt+3)"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
-              padding: '3px 8px',
+              gap: '5px',
+              padding: '3px 9px',
               fontSize: '11px',
               fontWeight: 600,
-              backgroundColor: workspaceView === 'classic' ? '#334155' : 'transparent',
-              color: workspaceView === 'classic' ? '#ffffff' : '#94a3b8',
+              backgroundColor: workspaceView === 'inspect' || workspaceView === 'classic' ? '#0284c7' : 'transparent',
+              color: workspaceView === 'inspect' || workspaceView === 'classic' ? '#ffffff' : '#94a3b8',
               border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
+              borderRadius: '5px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
             }}
           >
-            <Sliders size={11} />
-            <span className="navbar-mode-text">Inspector</span>
+            <Layers size={12} />
+            <span className="navbar-mode-text">Inspect</span>
+          </button>
+
+          <button
+            onClick={() => setWorkspaceView('console')}
+            title="Console View: Full-Size Output Terminal (Alt+4)"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '3px 9px',
+              fontSize: '11px',
+              fontWeight: 600,
+              backgroundColor: workspaceView === 'console' ? '#0284c7' : 'transparent',
+              color: workspaceView === 'console' ? '#ffffff' : '#94a3b8',
+              border: 'none',
+              borderRadius: '5px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <Terminal size={12} />
+            <span className="navbar-mode-text">Console</span>
+            {logCount > 0 && (
+              <span className="badge badge-emerald" style={{ fontSize: '9px', padding: '0 4px', lineHeight: '14px' }}>
+                {logCount}
+              </span>
+            )}
           </button>
         </div>
 

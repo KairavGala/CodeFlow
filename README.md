@@ -1,7 +1,7 @@
 # CodeFlow ⚡
-> **Interactive JavaScript Execution Visualiser & Pedagogical Learning Platform**
+> **Interactive JavaScript Execution Visualiser & Visual Learning Environment**
 
-CodeFlow is an educational developer tool designed to demystify JavaScript runtime behavior. By stepping through code deterministically, CodeFlow makes abstract programming concepts tangible—visualizing variable lifecycles, lexical scopes, call stack frames, and simulated heap memory allocations in real time.
+CodeFlow lets you see JavaScript execute. Write code, step through every operation, and explore how control flow, variables, functions and memory change in real time. By stepping through code deterministically, CodeFlow makes abstract programming concepts tangible—visualizing variable lifecycles, lexical scopes, call stack frames, and simulated heap memory allocations in real time.
 
 ---
 
@@ -9,7 +9,7 @@ CodeFlow is an educational developer tool designed to demystify JavaScript runti
 
 > **CodeFlow must show what actually happens during JavaScript execution, not an invented or AI-generated approximation.**
 
-CodeFlow strictly decouples deterministic code interpretation from cognitive explanation. The visual state is driven entirely by an isolated, spec-compliant AST interpreter running in a Web Worker. An AI learning assistant (powered by Google Gemini) provides tutoring and explanations grounded in recorded execution telemetry—never by guessing or inventing execution states.
+CodeFlow strictly decouples deterministic code interpretation from cognitive explanation. The visual state is driven entirely by an isolated, spec-compliant AST interpreter running in a Web Worker. A secondary, optional AI learning assistant (powered by Google Gemini) provides tutoring and explanations grounded in recorded execution telemetry—never by guessing or inventing execution states.
 
 ---
 
@@ -96,7 +96,7 @@ CodeFlow provides eight curated educational programs accessible from the **Examp
 - **Runtime Simulation**: Custom AST tree-walking interpreter (Zero `eval()`)
 - **State Management**: Zustand
 - **Schema Validation**: Zod
-- **Testing**: Vitest (210 unit and integration tests across 31 suites)
+- **Testing**: Vitest (189 unit and integration tests across 28 suites)
 - **AI Tutoring Gateway**: Official Google GenAI SDK (`@google/genai`) via Vercel Serverless Functions (`gemini-3.8-flash`)
 
 ---
@@ -113,8 +113,8 @@ CodeFlow provides eight curated educational programs accessible from the **Examp
 | **M5** | **AI Learning Assistant & Tutoring** | Grounded explanation engine, context adapter, 1-click quick actions, collapsible assistant panel | **Completed** |
 | **M6** | **Final Integration, Verification & Deployment** | End-to-end integration, browser verification, Vercel deployment readiness, and documentation | **Completed** |
 | **M7** | **Visual Learning Engine & Execution Studio** | Animated control-flow maps, loops, call trees, memory references, and auto-lens views | **Completed** |
-| **M8** | **Guided Learning & CodeFlow Academy** | 4 structured learning paths, 16 interactive lessons, live predictions, and knowledge quizzes | **Completed** |
-| **M9** | **Product Polish & UX Engineering** | Design tokens, onboarding walkthrough, keyboard shortcuts modal, responsive drawers, and state preservation | **Completed** |
+| **M8** | **Product Polish & UX Engineering** | Design tokens, onboarding walkthrough, keyboard shortcuts modal, and responsive layouts | **Completed** |
+| **M9** | **Product Direction Correction & Studio Focus** | Dedicated focus on Execution Studio, streamlined navigation, and secondary AI Tutor integration | **Completed** |
 | **M10** | **Final Product Audit & Release Readiness** | Production build verification, worker bundle audit, security inspection, and comprehensive release report | **Completed** |
 
 ---

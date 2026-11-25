@@ -150,7 +150,7 @@ console.log("Updated Profile:", profile.name, profile.age);`
   },
   {
     id: 'pointer-aliasing',
-    title: 'Shared References & Pointer Mutation',
+    title: 'Pointer Mutation',
     category: 'Memory & References',
     description: 'The golden rule of references: two variables pointing to the same heap object ID.',
     code: `// Pointer aliasing — shared reference mutation

@@ -242,29 +242,36 @@ html, body {
   .hide-on-mobile {
     display: none !important;
   }
+  .workspace-code-split {
+    flex-direction: column !important;
+  }
 }
 
-/* AI Assistant Responsive Drawer */
+/* AI Assistant Fixed Slide-Over Drawer (Secondary & Optional) */
 .ai-panel-wrapper {
-  flex: 1 1 24%;
-  min-width: 260px;
-  max-width: 380px;
-  height: 100%;
+  position: fixed !important;
+  top: 48px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: min(380px, 92vw) !important;
+  max-width: 400px !important;
+  min-width: 0 !important;
+  z-index: 1000 !important;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.8) !important;
+  background-color: var(--bg-canvas) !important;
+  padding: 8px !important;
+  border-left: 1px solid var(--border-subtle) !important;
+  animation: slideInRight 0.2s ease-out;
 }
 
-@media (max-width: 1024px) {
-  .ai-panel-wrapper {
-    position: fixed !important;
-    top: 48px !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    width: min(340px, 88vw) !important;
-    max-width: none !important;
-    min-width: 0 !important;
-    z-index: 900 !important;
-    box-shadow: -6px 0 24px rgba(0, 0, 0, 0.75) !important;
-    background-color: var(--bg-canvas) !important;
-    padding: 8px !important;
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0.8;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
   }
 }
 
@@ -293,12 +300,6 @@ html, body {
   }
   .studio-lens-text {
     display: none !important;
-  }
-  .lesson-tab-text {
-    display: none !important;
-  }
-  .academy-grid-responsive {
-    grid-template-columns: 1fr !important;
   }
 }
 

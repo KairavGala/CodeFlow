@@ -10,11 +10,11 @@ import React, { useEffect } from 'react';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import {
-  Sparkles,
+  Code2,
   Play,
-  Layers,
+  RotateCcw,
   Activity,
-  GraduationCap,
+  Layers,
   Bot,
   ArrowRight,
   ArrowLeft,
@@ -33,49 +33,58 @@ interface StepContent {
 
 const STEPS: StepContent[] = [
   {
-    title: 'Welcome to CodeFlow',
-    subtitle: 'A Deterministic JavaScript Visual Runtime & Academy',
+    title: 'Write or Load Code',
+    subtitle: 'Monaco Editor & Built-in Examples',
     description:
-      'CodeFlow is an educational developer tool built to make JavaScript execution transparent. Instead of guessing how code behaves, you can watch every statement execute, observe variables change in memory, and learn step-by-step.',
-    icon: <Sparkles size={28} color="#38bdf8" />,
+      'Write your own JavaScript code in the Monaco editor or select one of the curated programs from the Examples dropdown (covering closures, recursion, heap mutation, and scoping).',
+    icon: <Code2 size={28} color="#38bdf8" />,
     color: '#38bdf8',
-    tip: 'CodeFlow runs entirely in your browser using a custom AST interpreter—safe, deterministic, and offline-capable.'
+    tip: 'Supported syntax includes modern ES2020 variables, functions, closures, loops, conditionals, arrays, and objects.'
   },
   {
-    title: 'Execute & Step Through Code',
-    subtitle: 'Forward & Backward Execution Timeline',
+    title: 'Execute Deterministically',
+    subtitle: 'Isolated Web Worker Sandbox',
     description:
-      'Click "Execute" to run JavaScript code in an isolated Web Worker. Once executed, use the playback toolbar to step forwards, step backwards, or auto-play through each discrete AST instruction.',
+      'Click "Execute" (or press Ctrl+Enter) to run code through CodeFlow\'s sandboxed AST interpreter. Interpretation happens safely in a background worker with zero eval() or simulation drift.',
     icon: <Play size={28} color="#0ea5e9" />,
     color: '#0ea5e9',
-    tip: 'Shortcuts: Press Space to play/pause, Right Arrow to step forward, and Left Arrow to step backward.'
+    tip: 'Strict resource guards protect against infinite loops (10k instructions) and stack overflows (50 frames).'
+  },
+  {
+    title: 'Step Through Execution',
+    subtitle: 'Bidirectional Playback Toolbar',
+    description:
+      'Step forward (F10 / Right Arrow), step backward (Shift+F10 / Left Arrow), or auto-play through each discrete instruction. Jump directly to any historical step along the chronological timeline.',
+    icon: <RotateCcw size={28} color="#06b6d4" />,
+    color: '#06b6d4',
+    tip: 'CodeFlow records immutable snapshots at every step, allowing instantaneous backward time-travel.'
+  },
+  {
+    title: 'Watch Visualisations Update',
+    subtitle: 'Live Execution Studio',
+    description:
+      'Execution Studio transforms abstract code into visual mechanics: see execution flow graphs, if/else branch decisions, loop iterations, recursion trees, and object mutation graphs animate in real time.',
+    icon: <Activity size={28} color="#10b981" />,
+    color: '#10b981',
+    tip: 'Auto-Lens automatically selects the most insightful visualisation (Loops, Functions, Memory) as you step.'
   },
   {
     title: 'Inspect Scopes & Heap Memory',
-    subtitle: 'Zero Simulation Drift',
+    subtitle: 'Deep Runtime Inspection',
     description:
-      'The Inspector panel provides deep visibility into lexical scopes, local variable bindings, call stack frames, and heap references. See pointer aliasing in action when multiple variables reference the same heap object.',
+      'Inspect lexical environment scopes, identifier resolution, active call stack frames, and simulated heap memory allocations. Visualize pointer references and object aliasing with complete clarity.',
     icon: <Layers size={28} color="#a855f7" />,
     color: '#a855f7',
-    tip: 'Click any object in the Heap Inspector to highlight all variable references pointing to it.'
+    tip: 'Click any heap entity to highlight which variable pointers across all active scopes reference it.'
   },
   {
-    title: 'Execution Studio',
-    subtitle: 'Visual Learning Engine',
+    title: 'Optional AI Tutor',
+    subtitle: 'Execution-Aware Explanation Engine',
     description:
-      'Switch to Studio mode to see animated control-flow branches, loop iteration counters, call stack hierarchies, and memory object mutation graphs that update synchronously as you scrub the timeline.',
-    icon: <Activity size={28} color="#10b981" />,
-    color: '#10b981',
-    tip: 'Toggle Focus Mode for an expansive, distraction-free visual canvas.'
-  },
-  {
-    title: 'CodeFlow Academy',
-    subtitle: 'Structured Learning & Prediction Challenges',
-    description:
-      'Master JavaScript across 4 comprehensive learning paths: Foundations, Control Flow, Functions, and Data Structures. Test your mental model with "Predict the Output" challenges evaluated directly against the real interpreter.',
-    icon: <GraduationCap size={28} color="#f59e0b" />,
-    color: '#f59e0b',
-    tip: 'Every prediction and quiz is tracked locally—no accounts, databases, or cloud sync needed.'
+      'When you want deeper insight into why a branch was taken or why a value changed, open the secondary AI Tutor drawer. Explanations are strictly grounded in your program\'s recorded runtime telemetry.',
+    icon: <Bot size={28} color="#fbbf24" />,
+    color: '#fbbf24',
+    tip: 'The AI Tutor is optional and non-intrusive—local visual execution and memory inspection remain 100% operational offline.'
   }
 ];
 

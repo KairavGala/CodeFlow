@@ -28,17 +28,19 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ]
   },
   {
-    category: 'Application Modes',
+    category: 'Primary Workspace Views',
     items: [
-      { keyCombo: ['Alt', '1'], description: 'Switch to CodeFlow Academy' },
-      { keyCombo: ['Alt', '2'], description: 'Switch to Execution Studio' },
-      { keyCombo: ['Alt', '3'], description: 'Switch to Classic Inspector' }
+      { keyCombo: ['Alt', '1'], description: 'Code View (Editor & Visualisation Split)' },
+      { keyCombo: ['Alt', '2'], description: 'Visualise View (Full-Width Studio Canvas)' },
+      { keyCombo: ['Alt', '3'], description: 'Inspect View (Scopes, Call Stack & Heap)' },
+      { keyCombo: ['Alt', '4'], description: 'Console View (Full-Size Output Terminal)' }
     ]
   },
   {
     category: 'General & Assistance',
     items: [
       { keyCombo: ['?'], description: 'Toggle this keyboard shortcuts dialog' },
+      { keyCombo: ['Ctrl', 'I'], description: 'Toggle AI Tutor Assistant' },
       { keyCombo: ['Esc'], description: 'Close modals, tooltips or sidebars' }
     ]
   }

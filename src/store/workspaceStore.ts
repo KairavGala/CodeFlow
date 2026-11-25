@@ -19,6 +19,15 @@ import {
 import { SerializableError } from '../engine/types/error.js';
 import { DEFAULT_EXAMPLE } from '../examples/examplePrograms.js';
 
+export type WorkspaceView =
+  | 'code'
+  | 'visualise'
+  | 'inspect'
+  | 'console'
+  | 'studio'
+  | 'classic'
+  | 'focus';
+
 export interface WorkspaceState {
   // Source Code & Editor
   sourceCode: string;
@@ -49,8 +58,11 @@ export interface WorkspaceState {
   setSelectedHeapId: (id: string | null) => void;
   activeTabRight: 'scopes' | 'stack' | 'heap';
   setActiveTabRight: (tab: 'scopes' | 'stack' | 'heap') => void;
-  workspaceView: 'studio' | 'classic' | 'focus' | 'academy';
-  setWorkspaceView: (view: 'studio' | 'classic' | 'focus' | 'academy') => void;
+  workspaceView: WorkspaceView;
+  setWorkspaceView: (view: WorkspaceView) => void;
+  isBottomDrawerOpen: boolean;
+  toggleBottomDrawer: () => void;
+  setBottomDrawerOpen: (open: boolean) => void;
 
   // Actions
   runExecution: () => Promise<void>;
@@ -98,8 +110,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setSelectedHeapId: (id) => set({ selectedHeapId: id }),
   activeTabRight: 'scopes',
   setActiveTabRight: (tab) => set({ activeTabRight: tab }),
-  workspaceView: 'studio',
+  workspaceView: 'code',
   setWorkspaceView: (view) => set({ workspaceView: view }),
+  isBottomDrawerOpen: false,
+  toggleBottomDrawer: () => set((s) => ({ isBottomDrawerOpen: !s.isBottomDrawerOpen })),
+  setBottomDrawerOpen: (open) => set({ isBottomDrawerOpen: open }),
 
   runExecution: async () => {
     const { sourceCode } = get();

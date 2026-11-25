@@ -44,7 +44,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => {
     // Only auto-open if never completed before
     isOnboardingOpen: !completed,
     currentStep: 0,
-    totalSteps: 5,
+    totalSteps: 6,
     hasCompletedOnboarding: completed,
     isShortcutsOpen: false,
 

@@ -9,9 +9,9 @@ describe('AI Assistant Store & Client Integration', () => {
     useAiStore.getState().clearConversation();
   });
 
-  it('initializes with welcome message and open state', () => {
+  it('initializes with welcome message and closed state (secondary by default)', () => {
     const state = useAiStore.getState();
-    expect(state.isOpen).toBe(true);
+    expect(state.isOpen).toBe(false);
     expect(state.messages.length).toBe(1);
     expect(state.messages[0].sender).toBe('assistant');
     expect(state.messages[0].explanation?.directExplanation).toContain('Hello! I am your CodeFlow AI');
@@ -19,11 +19,13 @@ describe('AI Assistant Store & Client Integration', () => {
 
   it('toggles panel open/close state', () => {
     const store = useAiStore.getState();
-    store.togglePanel();
     expect(useAiStore.getState().isOpen).toBe(false);
 
     store.togglePanel();
     expect(useAiStore.getState().isOpen).toBe(true);
+
+    store.togglePanel();
+    expect(useAiStore.getState().isOpen).toBe(false);
   });
 
   it('successfully asks a question and records user and assistant messages', async () => {

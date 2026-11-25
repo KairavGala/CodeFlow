@@ -91,7 +91,7 @@ const WELCOME_MESSAGE: AiChatMessage = {
 };
 
 export const useAiStore = create<AiStoreState>((set, get) => ({
-  isOpen: true,
+  isOpen: false,
   setIsOpen: (open) => set({ isOpen: open }),
   togglePanel: () => set((state) => ({ isOpen: !state.isOpen })),
 
