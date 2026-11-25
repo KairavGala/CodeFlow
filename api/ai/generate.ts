@@ -36,11 +36,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // 2. Auth Guard
   if (!isApiKeyConfigured()) {
+    const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV === 'production');
+    const message = isVercel
+      ? 'GEMINI_API_KEY is not configured on the server. Please add GEMINI_API_KEY to your Vercel Project Settings > Environment Variables.'
+      : 'GEMINI_API_KEY is not configured on the server. Please configure .env.local.';
+
     return res.status(401).json({
       success: false,
       error: {
         code: 'AI_AUTH_ERROR',
-        message: 'GEMINI_API_KEY is not configured on the server. Please configure .env.local.',
+        message,
         requestId
       }
     });

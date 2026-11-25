@@ -7,12 +7,46 @@
 
 import dotenv from 'dotenv';
 import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 
-// Attempt to load .env.local from project root when running in Node.js
-if (typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production') {
-  dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
-  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// Robust multi-path environment loader:
+// Resolves .env.local both from module path (project root) and process.cwd()
+function loadEnvironment(): void {
+  if (typeof process === 'undefined' || !process.env) return;
+
+  const candidateDirs: string[] = [];
+
+  // 1. Directory derived from module path: server/config/ai.ts -> two levels up to project root
+  try {
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    candidateDirs.push(path.resolve(currentDir, '../..'));
+  } catch {
+    // ignore if import.meta.url is not available
+  }
+
+  // 2. Current working directory
+  try {
+    if (process.cwd()) {
+      candidateDirs.push(process.cwd());
+    }
+  } catch {
+    // ignore
+  }
+
+  for (const dir of candidateDirs) {
+    const envLocal = path.resolve(dir, '.env.local');
+    if (fs.existsSync(envLocal)) {
+      dotenv.config({ path: envLocal });
+    }
+    const envDefault = path.resolve(dir, '.env');
+    if (fs.existsSync(envDefault)) {
+      dotenv.config({ path: envDefault });
+    }
+  }
 }
+
+loadEnvironment();
 
 export interface AiConfig {
   apiKey: string;
@@ -26,7 +60,9 @@ export interface AiConfig {
 }
 
 export function getAiConfig(): AiConfig {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const rawKey = process.env.GEMINI_API_KEY || '';
+  // Strip surrounding quotes if present (e.g. GEMINI_API_KEY="AIza...") and trim whitespace
+  const apiKey = rawKey.trim().replace(/^['"](.*)['"]$/, '$1').trim();
   const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   
   const parsedDeadline = parseInt(process.env.AI_REQUEST_DEADLINE_MS || '9000', 10);
