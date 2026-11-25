@@ -92,21 +92,37 @@ export function classifyProviderError(err: unknown): AiServiceError {
 
   // Inspect error objects for HTTP status or message indicators
   const errObj = (err && typeof err === 'object') ? (err as Record<string, any>) : {};
+
+  // Parse stringified JSON in message (standard in @google/genai ApiError)
+  let parsedJsonError: Record<string, any> | null = null;
+  if (typeof errObj.message === 'string' && errObj.message.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(errObj.message);
+      if (parsed.error && typeof parsed.error === 'object') {
+        parsedJsonError = parsed.error;
+      }
+    } catch {
+      // not JSON
+    }
+  }
+
+  const effectiveError = parsedJsonError || errObj.error || errObj;
+
   const status = Number(
     errObj.status ||
     errObj.statusCode ||
     errObj.httpStatus ||
-    errObj.error?.code ||
+    effectiveError.code ||
     errObj.response?.status ||
     0
   );
   const message = String(
+    effectiveError.message ||
     errObj.message ||
-    errObj.error?.message ||
     err ||
     ''
   ).toLowerCase();
-  const errorStatus = String(errObj.error?.status || '').toUpperCase();
+  const errorStatus = String(effectiveError.status || errObj.error?.status || '').toUpperCase();
 
   // 1. Authentication & Permission Errors (Non-retryable)
   if (status === 401 || message.includes('api_key_invalid') || message.includes('api key not valid')) {
@@ -143,14 +159,54 @@ export function classifyProviderError(err: unknown): AiServiceError {
     });
   }
 
-  // 3. Quota Exceeded & Rate Limits (Retryable if budget permits)
-  if (status === 429 || errorStatus === 'RESOURCE_EXHAUSTED' || message.includes('resource_exhausted') || message.includes('quota') || message.includes('rate limit')) {
+  // 3. Quota Exceeded vs. Rate Limits (Distinguish daily/account quota from temporary rate limit)
+  if (
+    status === 429 ||
+    errorStatus === 'RESOURCE_EXHAUSTED' ||
+    message.includes('resource_exhausted') ||
+    message.includes('quota') ||
+    message.includes('rate limit') ||
+    message.includes('rate_limit')
+  ) {
+    const details = Array.isArray(effectiveError.details) ? effectiveError.details : [];
+    const quotaViolation = details.find((d: any) =>
+      d && typeof d === 'object' && String(d['@type'] || '').includes('QuotaFailure')
+    )?.violations?.[0];
+    const quotaMetric = String(quotaViolation?.quotaMetric || '').toLowerCase();
+    const quotaId = String(quotaViolation?.quotaId || '').toLowerCase();
+    const violationDesc = String(quotaViolation?.description || '').toLowerCase();
+
+    const isDailyOrAccountQuota =
+      message.includes('free_tier_requests') ||
+      message.includes('per day') ||
+      message.includes('per_day') ||
+      message.includes('daily') ||
+      message.includes('plan and billing') ||
+      message.includes('exceeded your current quota') ||
+      message.includes('quota exceeded') ||
+      message.includes('quota_exceeded') ||
+      quotaMetric.includes('free_tier_requests') ||
+      quotaMetric.includes('per_day') ||
+      quotaId.includes('perday') ||
+      violationDesc.includes('per day');
+
+    if (isDailyOrAccountQuota) {
+      return new AiServiceError({
+        code: 'AI_QUOTA_EXCEEDED',
+        statusCode: 429,
+        userMessage: 'Gemini API daily request quota exceeded for your project. Please check your Google AI Studio plan and billing details, or wait for your daily quota to reset.',
+        isRetryable: false,
+        internalDetails: '429 Resource Exhausted / Daily Quota Exceeded (Free Tier limit reached)',
+        cause: err
+      });
+    }
+
     return new AiServiceError({
-      code: 'AI_QUOTA_EXCEEDED',
+      code: 'AI_RATE_LIMITED',
       statusCode: 429,
-      userMessage: 'Gemini API quota or rate limit exceeded. Please wait a moment and try again.',
+      userMessage: 'Gemini API request rate limit reached. Please wait a moment before trying again.',
       isRetryable: true,
-      internalDetails: '429 Resource Exhausted / Rate Limited',
+      internalDetails: '429 Resource Exhausted / Rate Limited (temporary RPM/TPM limit)',
       cause: err
     });
   }

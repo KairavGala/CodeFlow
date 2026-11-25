@@ -49,6 +49,8 @@ export interface WorkspaceState {
   setSelectedHeapId: (id: string | null) => void;
   activeTabRight: 'scopes' | 'stack' | 'heap';
   setActiveTabRight: (tab: 'scopes' | 'stack' | 'heap') => void;
+  workspaceView: 'studio' | 'classic' | 'focus' | 'academy';
+  setWorkspaceView: (view: 'studio' | 'classic' | 'focus' | 'academy') => void;
 
   // Actions
   runExecution: () => Promise<void>;
@@ -96,6 +98,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setSelectedHeapId: (id) => set({ selectedHeapId: id }),
   activeTabRight: 'scopes',
   setActiveTabRight: (tab) => set({ activeTabRight: tab }),
+  workspaceView: 'studio',
+  setWorkspaceView: (view) => set({ workspaceView: view }),
 
   runExecution: async () => {
     const { sourceCode } = get();

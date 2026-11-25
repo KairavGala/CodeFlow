@@ -96,12 +96,12 @@ CodeFlow provides eight curated educational programs accessible from the **Examp
 - **Runtime Simulation**: Custom AST tree-walking interpreter (Zero `eval()`)
 - **State Management**: Zustand
 - **Schema Validation**: Zod
-- **Testing**: Vitest (141 unit/integration tests)
+- **Testing**: Vitest (210 unit and integration tests across 31 suites)
 - **AI Tutoring Gateway**: Official Google GenAI SDK (`@google/genai`) via Vercel Serverless Functions (`gemini-3.8-flash`)
 
 ---
 
-## Project Roadmap (M0 – M6 Completed)
+## Project Roadmap (M0 – M10 Complete)
 
 | Milestone | Title | Focus Area | Status |
 | :---: | :--- | :--- | :---: |
@@ -112,6 +112,10 @@ CodeFlow provides eight curated educational programs accessible from the **Examp
 | **M4** | **Visual Workspace & Interactive Debugger** | Multi-panel desktop layout, Monaco Editor, Scopes, Call Stack, Heap, Console, and Timeline scrubber | **Completed** |
 | **M5** | **AI Learning Assistant & Tutoring** | Grounded explanation engine, context adapter, 1-click quick actions, collapsible assistant panel | **Completed** |
 | **M6** | **Final Integration, Verification & Deployment** | End-to-end integration, browser verification, Vercel deployment readiness, and documentation | **Completed** |
+| **M7** | **Visual Learning Engine & Execution Studio** | Animated control-flow maps, loops, call trees, memory references, and auto-lens views | **Completed** |
+| **M8** | **Guided Learning & CodeFlow Academy** | 4 structured learning paths, 16 interactive lessons, live predictions, and knowledge quizzes | **Completed** |
+| **M9** | **Product Polish & UX Engineering** | Design tokens, onboarding walkthrough, keyboard shortcuts modal, responsive drawers, and state preservation | **Completed** |
+| **M10** | **Final Product Audit & Release Readiness** | Production build verification, worker bundle audit, security inspection, and comprehensive release report | **Completed** |
 
 ---
 

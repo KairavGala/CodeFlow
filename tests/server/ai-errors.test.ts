@@ -23,11 +23,49 @@ describe('AI Error Classification Module', () => {
     expect(err.isRetryable).toBe(false);
   });
 
-  it('classifies 429 quota/rate errors as retryable AI_QUOTA_EXCEEDED', () => {
-    const err = classifyProviderError({ status: 429, message: 'Resource has been exhausted (e.g. check quota)' });
-    expect(err.code).toBe('AI_QUOTA_EXCEEDED');
+  it('classifies temporary 429 rate limit errors as retryable AI_RATE_LIMITED', () => {
+    const err = classifyProviderError({ status: 429, message: 'Resource has been exhausted (rate limit exceeded)' });
+    expect(err.code).toBe('AI_RATE_LIMITED');
     expect(err.statusCode).toBe(429);
     expect(err.isRetryable).toBe(true);
+  });
+
+  it('classifies daily/plan quota exhaustion as non-retryable AI_QUOTA_EXCEEDED', () => {
+    const err = classifyProviderError({
+      status: 429,
+      message: 'You exceeded your current quota, please check your plan and billing details. Daily limit exceeded.'
+    });
+    expect(err.code).toBe('AI_QUOTA_EXCEEDED');
+    expect(err.statusCode).toBe(429);
+    expect(err.isRetryable).toBe(false);
+  });
+
+  it('classifies stringified JSON Google GenAI ApiError with QuotaFailure details as non-retryable AI_QUOTA_EXCEEDED', () => {
+    const apiErrorPayload = JSON.stringify({
+      error: {
+        code: 429,
+        message: 'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier.',
+        status: 'RESOURCE_EXHAUSTED',
+        details: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+            violations: [
+              {
+                description: 'Generate content requests per day limit exceeded on Free Tier.',
+                quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+                quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'
+              }
+            ]
+          }
+        ]
+      }
+    });
+
+    const err = classifyProviderError({ status: 429, message: apiErrorPayload });
+    expect(err.code).toBe('AI_QUOTA_EXCEEDED');
+    expect(err.statusCode).toBe(429);
+    expect(err.isRetryable).toBe(false);
+    expect(err.userMessage).toContain('daily request quota exceeded');
   });
 
   it('classifies 503 service unavailable as retryable AI_UPSTREAM_UNAVAILABLE', () => {
