@@ -1,0 +1,253 @@
+/**
+ * CodeFlow — AI Learning Assistant Panel Component (M5)
+ * 
+ * Houses the conversational interface, real-time telemetry context sync,
+ * structured explanation messages, 1-click quick actions, and custom prompt inputs.
+ */
+
+import React, { useState, useRef, useEffect } from 'react';
+import { useAiStore } from '../../store/aiStore.js';
+import { ContextIndicator } from './ContextIndicator.js';
+import { ExplanationMessage } from './ExplanationMessage.js';
+import { QuickActions } from './QuickActions.js';
+import {
+  Sparkles,
+  Trash2,
+  X,
+  Send,
+  Loader2,
+  HelpCircle,
+  ChevronRight
+} from 'lucide-react';
+
+export const AIAssistantPanel: React.FC = () => {
+  const isOpen = useAiStore((s) => s.isOpen);
+  const togglePanel = useAiStore((s) => s.togglePanel);
+  const messages = useAiStore((s) => s.messages);
+  const isLoading = useAiStore((s) => s.isLoading);
+  const askQuestion = useAiStore((s) => s.askQuestion);
+  const clearConversation = useAiStore((s) => s.clearConversation);
+
+  const [inputVal, setInputVal] = useState('');
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom when messages update or loading state changes
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isLoading]);
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = inputVal.trim();
+    if (!trimmed || isLoading) return;
+
+    askQuestion('custom', trimmed);
+    setInputVal('');
+  };
+
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        backgroundColor: '#070b13',
+        border: '1px solid var(--border-subtle)',
+        borderRadius: '8px',
+        overflow: 'hidden',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)'
+      }}
+    >
+      {/* 1. Header */}
+      <div
+        style={{
+          height: '38px',
+          padding: '0 12px',
+          backgroundColor: '#0a0f1d',
+          borderBottom: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexShrink: 0
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div
+            style={{
+              width: '20px',
+              height: '20px',
+              borderRadius: '5px',
+              background: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <Sparkles size={12} color="#ffffff" />
+          </div>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#f1f5f9' }}>
+            AI Assistant
+          </span>
+          <span
+            style={{
+              fontSize: '10px',
+              backgroundColor: '#131f37',
+              color: '#38bdf8',
+              padding: '1px 5px',
+              borderRadius: '3px',
+              fontWeight: 500
+            }}
+          >
+            Gemini
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {/* Clear Button */}
+          <button
+            onClick={() => clearConversation()}
+            title="Clear Conversation History"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#64748b',
+              cursor: 'pointer',
+              padding: '4px',
+              borderRadius: '4px',
+              display: 'flex',
+              alignItems: 'center'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+          >
+            <Trash2 size={13} />
+          </button>
+
+          {/* Close Panel Button */}
+          <button
+            onClick={() => togglePanel()}
+            title="Collapse AI Assistant"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#64748b',
+              cursor: 'pointer',
+              padding: '4px',
+              borderRadius: '4px',
+              display: 'flex',
+              alignItems: 'center'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#f1f5f9')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Context Telemetry Strip */}
+      <ContextIndicator />
+
+      {/* 3. Messages Stream */}
+      <div
+        ref={scrollRef}
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+          minHeight: 0
+        }}
+      >
+        {messages.map((msg) => (
+          <ExplanationMessage key={msg.id} message={msg} />
+        ))}
+
+        {/* Loading Spinner / Thinking Bubble */}
+        {isLoading && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 12px',
+              backgroundColor: '#0c1322',
+              borderRadius: '8px',
+              border: '1px solid #1e3a5f',
+              color: '#38bdf8',
+              fontSize: '11.5px'
+            }}
+          >
+            <Loader2 size={14} className="animate-spin" />
+            <span>Analyzing execution telemetry with Gemini...</span>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Quick Actions Bar */}
+      <QuickActions />
+
+      {/* 5. Custom Inquiry Input Form */}
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          padding: '8px 10px',
+          borderTop: '1px solid var(--border-subtle)',
+          backgroundColor: '#0a0f1d',
+          display: 'flex',
+          gap: '6px',
+          alignItems: 'center',
+          flexShrink: 0
+        }}
+      >
+        <input
+          type="text"
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          placeholder="Ask a question about this step or JavaScript concept..."
+          disabled={isLoading}
+          style={{
+            flex: 1,
+            backgroundColor: '#131926',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: '5px',
+            padding: '6px 10px',
+            color: '#f1f5f9',
+            fontSize: '11.5px',
+            outline: 'none',
+            fontFamily: 'inherit'
+          }}
+          onFocus={(e) => (e.currentTarget.style.borderColor = '#0284c7')}
+          onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+        />
+        <button
+          type="submit"
+          disabled={isLoading || !inputVal.trim()}
+          title="Send Question"
+          style={{
+            backgroundColor: inputVal.trim() && !isLoading ? '#0284c7' : '#1e293b',
+            color: inputVal.trim() && !isLoading ? '#ffffff' : '#64748b',
+            border: 'none',
+            borderRadius: '5px',
+            padding: '6px 10px',
+            cursor: inputVal.trim() && !isLoading ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background-color 0.15s ease'
+          }}
+        >
+          <Send size={13} />
+        </button>
+      </form>
+    </div>
+  );
+};

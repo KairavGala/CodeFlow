@@ -1,7 +1,7 @@
 # CodeFlow — Module Architecture & Delivery Plan (M0 – M13)
 
 > **Document Purpose**: Exhaustive definition of system modules, responsibilities, inter-module interfaces, acceptance criteria, and dependency mapping.  
-> **Cross-Reference**: See [ARCHITECTURE.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/ARCHITECTURE.md) for system design and [TESTING.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/TESTING.md) for the testing strategy.
+> **Cross-Reference**: See [ARCHITECTURE.md](file:///C:/Projects/CodeFlow/ARCHITECTURE.md) for system design and [TESTING.md](file:///C:/Projects/CodeFlow/TESTING.md) for the testing strategy.
 
 ---
 
@@ -101,11 +101,15 @@ flowchart TD
   - Return classified error payloads to client callers.
 - **Dependencies**: M0.
 - **Expected Deliverables**:
-  - `server/api/ai/explain.ts` (Serverless handler).
-  - `server/api/ai/health.ts` (Healthcheck handler).
-  - `server/services/gemini.ts` (GenAI SDK wrapper with timeout/retry logic).
-  - `shared/schemas/ai.ts` (Zod schemas for request/response contracts).
-  - `server/config/ai.ts` (Centralized model ID and tuning).
+  - `api/ai/health.ts` (Safe configuration diagnostic handler).
+  - `api/ai/verify.ts` (Protected model verification handler).
+  - `server/services/gemini.ts` (GenAI SDK wrapper with deadline loop and budget-governed retries).
+  - `server/services/ai-errors.ts` (Classified error taxonomy and mapping).
+  - `server/schemas/ai.ts` (Zod schemas for educational explanations and Gemini structured types).
+  - `server/config/ai.ts` (Centralized model ID and environment configuration).
+  - `scripts/verify-ai.ts` (CLI live provider verification script).
+  - `scripts/dev-server.ts` (Local development serverless function runner).
+  - `vercel.json` (Vercel Serverless Function configuration).
 - **Interfaces with Other Modules**:
   - Consumed by M12 (AI Learning Assistant).
 - **Acceptance Criteria**:
@@ -114,32 +118,73 @@ flowchart TD
   - Schema mismatch returns `AI_INVALID_SCHEMA` error with logged payload.
   - Upstream 429 retries with exponential backoff; 401 fails immediately without retrying.
 - **Essential Tests**:
-  - `tests/server/gemini-gateway.test.ts`: Mocked unit test verifying retries, timeouts, and error classification.
-  - `scripts/verify-ai.ts`: Live smoke test executing an actual generation call against `/api/ai/health`.
+  - `tests/server/ai-config.test.ts`: Environment resolution, fallback defaults, secret isolation.
+  - `tests/server/ai-errors.test.ts`: Error classification for 401, 403, 404, 429, 503, timeout, and response sanitization.
+  - `tests/server/gemini-service.test.ts`: Mocked text/structured generation, fast-fail on 401/404, retry on 429, budget exhaustion.
+  - `tests/server/api-health.test.ts`: Safe diagnostic response, method restriction.
+  - `tests/server/api-verify.test.ts`: Diagnostic verification gating, payload validation.
+  - `scripts/verify-ai.ts`: Live smoke test executing actual text and structured generation against Gemini API.
 
 ---
 
-### M2 — JavaScript Parser & AST
-- **Purpose**: Parse input code safely, validate syntax, and emit clean ESTree/Babel AST with exact source locations for step highlighting.
-- **Responsibilities**:
-  - Wrap `@babel/parser` with educational configuration.
-  - Extract detailed source locations (`line`, `column`, `start`, `end`).
-  - Detect and classify syntax errors with friendly diagnostics.
-  - Validate that AST nodes fall strictly within the supported Phase 1 subset.
-- **Dependencies**: M0.
-- **Expected Deliverables**:
-  - `src/engine/parser/parse.ts` (Parser implementation).
-  - `src/engine/parser/validator.ts` (Unsupported feature rejection).
-  - `src/engine/types/ast.ts` (Strongly typed AST node definitions).
-- **Interfaces with Other Modules**:
-  - Outputs validated AST to M3 (Runtime & Environment System).
-  - Provides source locations to M10 (Monaco Editor line highlighter).
-- **Acceptance Criteria**:
-  - Valid JavaScript yields clean AST with full location ranges.
-  - Syntax errors throw typed `ParserError` with line and column numbers.
-  - Unsupported constructs (e.g., `async`, `class`, `import`) are rejected at parse time with informative user hints.
+### M2 — JavaScript Execution Engine (Completed)
+- **Purpose**: Parse, validate, and deterministically interpret a carefully defined educational JavaScript subset using an isolated AST tree-walker without `eval()` or `new Function()`.
+- **Subsystems Implemented**:
+  1. **Parser & AST Validator**:
+     - `src/engine/parser/parse.ts`: `@babel/parser` integration with exact source location mappings (`start`, `end`, `line`, `column`).
+     - `src/engine/parser/validator.ts`: Static AST validation rejecting unsupported constructs with educational hints.
+  2. **Runtime Value System**:
+     - `src/engine/types/values.ts`: Explicit typed representations of numbers, strings, booleans, null, undefined, heap references, functional closures, and control signals.
+  3. **Lexical Environment System**:
+     - `src/engine/environment/Environment.ts`: Block, function, and global lexical scope chains, Temporal Dead Zone (TDZ) enforcement, const immutability, and var hoisting.
+  4. **Simulated Heap Memory System**:
+     - `src/engine/memory/Heap.ts`: Dual-space memory store managing objects and arrays, reference equality, and mutation aliasing across pointers.
+  5. **Call Stack & Recursion Guard**:
+     - `src/engine/runtime/CallStack.ts`: Frame management and hard recursion depth trapping (`maxCallStackDepth`).
+  6. **Console Capture Subsystem**:
+     - `src/engine/runtime/ConsoleCapture.ts`: Intercepts `console.log()` calls, formats primitives/collections/circular pointers, and records structured entries.
+  7. **AST Evaluator & Operations**:
+     - `src/engine/runtime/Evaluator.ts`: AST tree-walking interpreter traversing expressions, declarations, loops, conditionals, and functional closures.
+     - `src/engine/runtime/operations.ts`: Arithmetic, relational comparison, strict/abstract equality, unary, update, and short-circuit logical operators.
+  8. **Public Execution API**:
+     - `src/engine/interpreter/Interpreter.ts` & `src/engine/index.ts`: Stable public interface (`createInterpreter`, `parseProgram`, `executeProgram`).
+- **Supported JavaScript Syntax**:
+  - **Values & Variables**: Numbers, strings, booleans, null, undefined, `let`, `const`, `var`, block/function/global scope, TDZ, const reassignment protection, var hoisting.
+  - **Expressions**: Arithmetic (`+`, `-`, `*`, `/`, `%`, `**`), compound assignment (`+=`, `-=`, etc.), comparison (`<`, `<=`, `>`, `>=`), equality (`===`, `!==`, `==`, `!=`), logical (`&&`, `||`, `!`) with short-circuiting, unary (`+`, `-`, `typeof`), update (`++`, `--` prefix and postfix), conditional ternary (`? :`), operator precedence.
+  - **Control Flow**: `if`, `else if`, `else`, `while`, `for (init; test; update)`, `break`, `continue`, nested blocks.
+  - **Functions**: Function declarations, function expressions, parameter binding, `return`, lexical closures, recursion, call stack management.
+  - **Collections & Heap**: Array literals, object literals, property access (`obj.prop`, `obj[expr]`), property assignment, array indexing, shared references & aliasing.
+  - **Console**: Structured `console.log(...)` capture.
+- **Unsupported Syntax (Explicitly Rejected at Parse Time)**:
+  - Classes (`class`, `extends`, `super`, `new`, `this`).
+  - Asynchronous execution (`async`, `await`, promises).
+  - Generators (`function*`, `yield`).
+  - Error handling (`try`, `catch`, `finally`, `throw`).
+  - Switch statements (`switch`, `case`; use `if/else`).
+  - Loops: `do/while`, `for..in`, `for..of`.
+  - Arrow functions (`=>`; use function declarations/expressions).
+  - Destructuring (`[a, b] = ...`, `{ a } = ...`).
+  - Modules (`import`, `export`).
+- **Resource Limits**:
+  - `maxSourceLength`: 50,000 characters.
+  - `maxInstructions`: 10,000 AST evaluation steps.
+  - `maxCallStackDepth`: 50 frames.
+  - `maxHeapObjects`: 1,000 objects/arrays.
+  - `maxArrayLength`: 1,000 items.
+  - `maxObjectProperties`: 500 keys.
+  - `maxConsoleLogs`: 500 entries (up to 50,000 total characters).
+- **Public Execution API**:
+  - `createInterpreter(options?: InterpreterOptions): Interpreter`
+  - `parseProgram(source: string, limits?: Partial<ResourceLimits>): ParseResult`
+  - `executeProgram(source: string, options?: InterpreterOptions): ExecutionResult`
 - **Essential Tests**:
-  - `tests/engine/parser.test.ts`: Verify valid AST generation, location extraction, and rejection of unsupported language syntax.
+  - `tests/engine/parser.test.ts` (11 tests)
+  - `tests/engine/variables-scope.test.ts` (10 tests)
+  - `tests/engine/expressions.test.ts` (9 tests)
+  - `tests/engine/control-flow.test.ts` (6 tests)
+  - `tests/engine/functions.test.ts` (8 tests)
+  - `tests/engine/memory-heap.test.ts` (7 tests)
+  - `tests/engine/console-and-api.test.ts` (5 tests)
 
 ---
 

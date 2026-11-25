@@ -1,5 +1,4 @@
 # CodeFlow ⚡
-
 > **Interactive JavaScript Execution Visualiser & Pedagogical Learning Platform**
 
 CodeFlow is an educational developer tool designed to demystify JavaScript runtime behavior. By stepping through code deterministically, CodeFlow makes abstract programming concepts tangible—visualizing variable lifecycles, lexical scopes, call stack frames, and simulated heap memory allocations in real time.
@@ -10,7 +9,7 @@ CodeFlow is an educational developer tool designed to demystify JavaScript runti
 
 > **CodeFlow must show what actually happens during JavaScript execution, not an invented or AI-generated approximation.**
 
-CodeFlow strictly decouples deterministic code interpretation from cognitive explanation. The visual state is driven entirely by an isolated, spec-compliant AST interpreter running in a Web Worker. An AI learning assistant (powered by Google Gemini) provides tutoring and explanations based on the recorded execution telemetry—never by guessing or inventing execution states.
+CodeFlow strictly decouples deterministic code interpretation from cognitive explanation. The visual state is driven entirely by an isolated, spec-compliant AST interpreter running in a Web Worker. An AI learning assistant (powered by Google Gemini) provides tutoring and explanations grounded in recorded execution telemetry—never by guessing or inventing execution states.
 
 ---
 
@@ -28,77 +27,161 @@ CodeFlow strictly decouples deterministic code interpretation from cognitive exp
 +-----------------------------------+--------------------+------------------------+
 ```
 
-For detailed architectural diagrams and trade-offs, see [ARCHITECTURE.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/ARCHITECTURE.md).
+For detailed architectural diagrams and trade-offs, see [ARCHITECTURE.md](file:///C:/Projects/CodeFlow/ARCHITECTURE.md).
 
 ---
 
-## Documentation Index
+## Key Features
 
-The technical foundation for CodeFlow is organized across focused documents:
+1. **Deterministic AST Execution Engine**:
+   - Parses code with Babel AST into a sandboxed tree-walking interpreter.
+   - Zero use of `eval()` or `new Function()`.
+   - Strict resource limit guards (10,000 steps, 50 stack frames, 1,000 heap objects, 3,000ms execution timeout).
 
-- 🏛️ [CODEFLOW_M0_FOUNDATION.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/CODEFLOW_M0_FOUNDATION.md): Executive summary and primary architectural entry-point document for Milestone M0.
-- 📘 [ARCHITECTURE.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/ARCHITECTURE.md): System architecture, 3-tier separation, stack evaluation, execution safety principles, and Vercel deployment model.
-- 🗺️ [MODULES.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/MODULES.md): Roadmap for Milestones M0 through M13, detailed responsibilities, deliverables, acceptance criteria, and dependency graph.
-- 🧪 [TESTING.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/TESTING.md): Risk-based testing philosophy, central test inventory, targeted test guidelines, and anti-repetition rules.
-- 🤖 [AI_INTEGRATION.md](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/AI_INTEGRATION.md): 19 mandatory rules for Google Gemini API reliability, serverless secret protection, bounded retries, and error classification.
-- ⚙️ [.env.example](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/.env.example): Sanitized template for environment variables.
-- 🛡️ [.gitignore](file:///C:/Users/kaira/.gemini/antigravity/scratch/codeflow/.gitignore): Secret, log, and build-artifact protection rules.
+2. **Step-by-Step Playback & Timeline**:
+   - Full timeline scrubber with forward, backward, jump-to-step, and auto-play controls.
+   - Point-in-time state restoration with immutable snapshots.
+   - Synchronized console output matching the active step.
+
+3. **Multi-Panel Inspection**:
+   - **Monaco Code Editor**: Real-time code editing with execution and error line highlighting.
+   - **Lexical Scopes**: Displays active block, function, and global bindings (`let`, `const`, `var`).
+   - **Call Stack**: Visualizes active function activation records and return frames.
+   - **Heap Memory**: Visualizes allocated objects, arrays, and pointer references.
+   - **Console & Timeline**: Shows stdout output and execution step progress.
+
+4. **AI Learning Assistant & Execution-Aware Tutoring**:
+   - Grounded in real deterministic runtime telemetry.
+   - Context-aware 1-click Quick Actions (*Explain Step*, *Why this branch?*, *Variable change*, *Explain call*, *Explain Error*, *Summarise*).
+   - Structured responses featuring direct explanations, execution progression steps, telemetry links, core JavaScript concept tags, and pedagogical takeaways.
+   - Robust error resilience with classified error states and retry recovery.
+
+---
+
+## Supported JavaScript Subset & Limitations
+
+| Category | Supported Syntax / Semantics | Unsupported (Safely Rejected) |
+| :--- | :--- | :--- |
+| **Variables & Bindings** | `let`, `const`, `var`, scoping rules, Temporal Dead Zone (TDZ), reassignment, destructuring in assignments | `with`, global scope pollution, undeclared assignments |
+| **Data Types** | Numbers, Strings, Booleans, `null`, `undefined`, Objects, Arrays | Symbols, BigInt, TypedArrays |
+| **Operators & Expressions** | Arithmetic (`+`, `-`, `*`, `/`, `%`), Comparisons (`===`, `!==`, `<`, `>`, `<=`, `>=`), Logical (`&&`, `\|\|`, `!`), Ternary (`? :`), Bitwise, Compound (`+=`, `-=`, etc.) | Comma operator in unexpected contexts |
+| **Control Flow** | `if` / `else if` / `else`, `while`, `for`, `for..of`, `break`, `continue` | `switch` / `case`, `do..while`, `labels`, `goto` |
+| **Functions & Closures** | Function declarations, Function expressions, Arrow functions, Return statements, Closures, Recursion (depth limit: 50) | `generator` functions (`function*`), `async` / `await` |
+| **Object & Array Memory** | Object literals, Array literals, Property access (`.` and `[]`), Member mutation, Array index mutation, Reference aliasing | Object prototypes, Prototypes inheritance (`__proto__`), Classes, `new` keyword |
+| **APIs & Built-ins** | `console.log()`, `Array.prototype.push/pop/length` | Browser DOM, `window`, `document`, `fetch`, `XMLHttpRequest`, Node.js `fs`/`net`/`child_process` |
+
+---
+
+## Built-In Example Programs
+
+CodeFlow provides eight curated educational programs accessible from the **Examples** dropdown:
+
+1. **Pointer Aliasing & Mutation**: Demonstrates heap object references, shared pointers, and mutation side effects.
+2. **Closure Scope & Counter**: Demonstrates lexical environment retention, outer scope bindings, and encapsulated state.
+3. **Array Mutation & Length**: Visualizes heap array allocation, index assignment, and element tracking.
+4. **Recursive Fibonacci**: Demonstrates call stack frame growth, base case returns, and stack unwinding.
+5. **Conditional Branching**: Visualizes condition evaluation, truthy/falsy decisions, and branch skipping.
+6. **While Loop Accumulator**: Shows iterative state evolution and termination guards.
+7. **Temporal Dead Zone (TDZ) Error**: Demonstrates runtime `ReferenceError` when accessing `let`/`const` before initialization.
+8. **Complex Scope Shadowing**: Visualizes nested block scopes, variable shadowing, and identifier resolution.
 
 ---
 
 ## Technology Stack
 
-- **UI Framework**: React 18/19 with TypeScript (Strict Mode)
+- **UI Framework**: React 19 with TypeScript (Strict Mode)
 - **Bundler & Dev Server**: Vite (v6.x)
-- **Editor**: Monaco Editor (`@monaco-editor/react`)
-- **Parser**: Babel Parser (`@babel/parser`)
+- **Code Editor**: Monaco Editor (`@monaco-editor/react`)
+- **Parser**: Babel Parser (`@babel/parser`, `@babel/types`)
 - **Runtime Simulation**: Custom AST tree-walking interpreter (Zero `eval()`)
 - **State Management**: Zustand
 - **Schema Validation**: Zod
-- **Unit & Integration Testing**: Vitest
-- **E2E Browser Testing**: Playwright
-- **AI Tutoring Integration**: Official Google GenAI SDK (`@google/genai`) via Vercel Serverless Functions
+- **Testing**: Vitest (141 unit/integration tests)
+- **AI Tutoring Gateway**: Official Google GenAI SDK (`@google/genai`) via Vercel Serverless Functions (`gemini-3.8-flash`)
 
 ---
 
-## Project Roadmap (M0 – M13)
+## Project Roadmap (M0 – M6 Completed)
 
 | Milestone | Title | Focus Area | Status |
 | :---: | :--- | :--- | :---: |
 | **M0** | **Project Foundation & Architecture** | Architectural blueprint, safety specifications, and reliability rules | **Completed** |
-| **M1** | **Gemini AI Integration & Reliability** | Serverless AI gateway, healthcheck, bounded retries, Zod validation | Planned |
-| **M2** | **JavaScript Parser & AST** | Babel parser integration, location mapping, syntax validation | Planned |
-| **M3** | **Runtime & Environment System** | Lexical environments, scoping, hoisting, TDZ handling | Planned |
-| **M4** | **Expressions & Assignments** | Operators, precedence, compound assignments, ternary evaluation | Planned |
-| **M5** | **Control Flow Engine** | Branching (`if`/`else`), loops (`while`/`for`), loop abort guards | Planned |
-| **M6** | **Functions & Call Stack** | Activation records, parameter binding, closures, recursion limits | Planned |
-| **M7** | **Objects, Arrays & Memory** | Simulated heap, memory addresses, reference pointers, aliasing | Planned |
-| **M8** | **Execution Event Recorder** | Immutable snapshot timelines, monotonic indexing, console capture | Planned |
-| **M9** | **Playback & Worker Safety** | Web Worker isolation, 3000ms wall-clock timeout, Zustand playback store | Planned |
-| **M10** | **Visual Workspace & Monaco** | Responsive layout, editor integration, line step decorations | Planned |
-| **M11** | **Visualisation Panels** | Call stack cards, scope badges, heap pointer arrows, console output | Planned |
-| **M12** | **AI Learning Assistant** | Grounded explanation cards, prompt templates, error diagnostics | Planned |
-| **M13** | **Integration, QA & Deployment** | Full Playwright E2E suites, bundle optimization, Vercel production ship | Planned |
+| **M1** | **Gemini AI Integration & Reliability** | Serverless AI gateway, healthcheck, bounded retries, Zod validation | **Completed** |
+| **M2** | **JavaScript Execution Engine** | Custom deterministic AST interpreter, lexical environments, heap memory, safe resource limits | **Completed** |
+| **M3** | **Execution Recorder, Snapshots & Web Worker** | Step-by-step snapshot timelines, monotonic indexing, state delta capture, playback controller, Web Worker bridge | **Completed** |
+| **M4** | **Visual Workspace & Interactive Debugger** | Multi-panel desktop layout, Monaco Editor, Scopes, Call Stack, Heap, Console, and Timeline scrubber | **Completed** |
+| **M5** | **AI Learning Assistant & Tutoring** | Grounded explanation engine, context adapter, 1-click quick actions, collapsible assistant panel | **Completed** |
+| **M6** | **Final Integration, Verification & Deployment** | End-to-end integration, browser verification, Vercel deployment readiness, and documentation | **Completed** |
 
 ---
 
-## Development Setup (Preparatory)
+## Development Setup & Workflow
 
 ### Prerequisites
-- Node.js `v20.x` or higher (verified on Node `v26.x`)
-- npm or pnpm package manager
+- Node.js `v26.x` (or `v20.x`+)
+- npm package manager (v10+)
 - Git
 
-### Initializing Environment
+### Local Installation
+
 ```bash
-# 1. Clone repository (or open scratch workspace)
-cd codeflow
+# 1. Clone repository
+git clone https://github.com/KairavGala/CodeFlow.git
+cd CodeFlow
 
-# 2. Configure local secrets (Do not commit .env.local)
+# 2. Install dependencies
+npm install
+
+# 3. Configure local environment variables
+# Copy .env.example to .env.local and populate GEMINI_API_KEY
 cp .env.example .env.local
-
-# 3. Add your Gemini API Key to .env.local
-# GEMINI_API_KEY=your_actual_key_here
 ```
 
-> **Note for M0**: Implementation of application code and dependency installation starts in **M1 / M2**. M0 establishes the verified architectural foundation.
+### Development Commands
+
+```bash
+# Start frontend Vite development server (http://localhost:5173)
+npm run dev
+
+# Start local serverless API server (http://localhost:3000)
+npm run dev:api
+
+# Run full automated test suite (146 tests across engine, server, and UI)
+npm test
+
+# Run TypeScript typecheck in strict mode
+npm run typecheck
+
+# Run production build
+npm run build
+
+# Run engine performance & scalability benchmark
+npm run benchmark
+
+# Run live Gemini provider verification
+npm run verify:ai
+```
+
+---
+
+## Production Deployment (Vercel)
+
+CodeFlow is pre-configured for automated deployment on Vercel:
+
+1. Import your GitHub repository in the [Vercel Dashboard](https://vercel.com/dashboard).
+2. Set the build command to `npm run build` and output directory to `dist`.
+3. Add `GEMINI_API_KEY` in **Settings $\to$ Environment Variables**.
+4. Deploy!
+
+For step-by-step instructions and troubleshooting, see [DEPLOYMENT.md](file:///C:/Projects/CodeFlow/DEPLOYMENT.md).
+
+---
+
+## Documentation Index
+
+- 🏛️ [CODEFLOW_M0_FOUNDATION.md](file:///C:/Projects/CodeFlow/CODEFLOW_M0_FOUNDATION.md): Primary architectural entry point.
+- 📘 [ARCHITECTURE.md](file:///C:/Projects/CodeFlow/ARCHITECTURE.md): System architecture and 3-tier separation.
+- 🚀 [DEPLOYMENT.md](file:///C:/Projects/CodeFlow/DEPLOYMENT.md): Detailed Vercel production hosting guide.
+- 🗺️ [MODULES.md](file:///C:/Projects/CodeFlow/MODULES.md): Roadmap and acceptance criteria.
+- 🧪 [TESTING.md](file:///C:/Projects/CodeFlow/TESTING.md): Testing philosophy and inventory.
+- 🤖 [AI_INTEGRATION.md](file:///C:/Projects/CodeFlow/AI_INTEGRATION.md): 19 mandatory rules for Gemini AI reliability.

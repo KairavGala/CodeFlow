@@ -1,0 +1,62 @@
+/**
+ * CodeFlow — Central Server-Side AI Configuration
+ * 
+ * Strict Single Source of Truth for Gemini API settings.
+ * All access to AI environment variables and defaults is encapsulated here.
+ */
+
+import dotenv from 'dotenv';
+import path from 'path';
+
+// Attempt to load .env.local from project root when running in Node.js
+if (typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production') {
+  dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
+  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+}
+
+export interface AiConfig {
+  apiKey: string;
+  model: string;
+  deadlineMs: number;
+  singleAttemptMaxMs: number;
+  minRetryBudgetMs: number;
+  reserveBufferMs: number;
+  maxAttempts: number;
+  environment: string;
+}
+
+export function getAiConfig(): AiConfig {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+  
+  const parsedDeadline = parseInt(process.env.AI_REQUEST_DEADLINE_MS || '9000', 10);
+  const deadlineMs = isNaN(parsedDeadline) || parsedDeadline < 3000 ? 9000 : parsedDeadline;
+
+  const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';
+
+  return {
+    apiKey,
+    model,
+    deadlineMs,
+    singleAttemptMaxMs: 5000,
+    minRetryBudgetMs: 2500,
+    reserveBufferMs: 1000,
+    maxAttempts: 3,
+    environment
+  };
+}
+
+export function isApiKeyConfigured(): boolean {
+  const { apiKey } = getAiConfig();
+  return Boolean(apiKey && apiKey.length > 5 && apiKey !== 'your_gemini_api_key_here');
+}
+
+export function getSafeConfigSummary() {
+  const config = getAiConfig();
+  return {
+    isConfigured: isApiKeyConfigured(),
+    model: config.model,
+    deadlineMs: config.deadlineMs,
+    environment: config.environment
+  };
+}

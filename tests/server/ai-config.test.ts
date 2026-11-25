@@ -1,0 +1,52 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { getAiConfig, isApiKeyConfigured, getSafeConfigSummary } from '../../server/config/ai.js';
+
+describe('AI Configuration Module', () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('provides safe fallback defaults when environment variables are unset', () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
+    delete process.env.AI_REQUEST_DEADLINE_MS;
+
+    const config = getAiConfig();
+    expect(config.model).toBe('gemini-3.8-flash');
+    expect(config.deadlineMs).toBe(9000);
+    expect(config.maxAttempts).toBe(3);
+    expect(config.singleAttemptMaxMs).toBe(5000);
+    expect(config.minRetryBudgetMs).toBe(2500);
+  });
+
+  it('correctly reports unconfigured state when API key is missing or is placeholder', () => {
+    delete process.env.GEMINI_API_KEY;
+    expect(isApiKeyConfigured()).toBe(false);
+
+    process.env.GEMINI_API_KEY = 'your_gemini_api_key_here';
+    expect(isApiKeyConfigured()).toBe(false);
+
+    process.env.GEMINI_API_KEY = 'short';
+    expect(isApiKeyConfigured()).toBe(false);
+
+    process.env.GEMINI_API_KEY = 'valid_test_key_12345678';
+    expect(isApiKeyConfigured()).toBe(true);
+  });
+
+  it('returns safe summary that never exposes API key', () => {
+    process.env.GEMINI_API_KEY = 'super_secret_key_never_leak_this';
+    process.env.GEMINI_MODEL = 'custom-model-id';
+
+    const summary = getSafeConfigSummary();
+    expect(summary.isConfigured).toBe(true);
+    expect(summary.model).toBe('custom-model-id');
+    expect(summary).not.toHaveProperty('apiKey');
+    expect(JSON.stringify(summary)).not.toContain('super_secret_key');
+  });
+});

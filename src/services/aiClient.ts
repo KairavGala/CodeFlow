@@ -1,0 +1,168 @@
+/**
+ * CodeFlow — Frontend AI Client (M5)
+ * 
+ * Manages communication with /api/ai/explain and /api/ai/health under strict
+ * 12-second client-side timeout guards and classified error mapping.
+ */
+
+import {
+  AiExplainRequest,
+  AiExplainResponse,
+  HealthResponse
+} from '../../server/schemas/ai.js';
+
+export const CLIENT_TIMEOUT_MS = 12000;
+
+export interface AiClientResult<T> {
+  success: boolean;
+  data: T;
+  metadata?: {
+    durationMs?: number;
+    model?: string;
+    attempts?: number;
+    requestId?: string;
+  };
+}
+
+export class AiClientError extends Error {
+  public readonly code: string;
+  public readonly isRetryable: boolean;
+  public readonly statusCode?: number;
+  public readonly requestId?: string;
+
+  constructor(
+    message: string,
+    options: {
+      code: string;
+      isRetryable?: boolean;
+      statusCode?: number;
+      requestId?: string;
+    }
+  ) {
+    super(message);
+    this.name = 'AiClientError';
+    this.code = options.code;
+    this.isRetryable = options.isRetryable ?? false;
+    this.statusCode = options.statusCode;
+    this.requestId = options.requestId;
+    Object.setPrototypeOf(this, AiClientError.prototype);
+  }
+}
+
+/**
+ * Dispatches an explanation request to /api/ai/explain with 12s timeout protection.
+ */
+export async function explainExecution(
+  request: AiExplainRequest,
+  options?: { timeoutMs?: number; signal?: AbortSignal }
+): Promise<AiClientResult<AiExplainResponse>> {
+  const timeoutMs = options?.timeoutMs ?? CLIENT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort(new Error(`CLIENT_TIMEOUT`));
+  }, timeoutMs);
+
+  // Link external abort signal if provided
+  if (options?.signal) {
+    options.signal.addEventListener('abort', () => controller.abort());
+  }
+
+  try {
+    const response = await fetch('/api/ai/explain', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(request),
+      signal: controller.signal
+    });
+
+    clearTimeout(timeoutId);
+
+    let json: any = null;
+    try {
+      json = await response.json();
+    } catch {
+      // Failed to parse JSON response body
+      throw new AiClientError(
+        `Failed to parse response from AI service (status ${response.status}).`,
+        {
+          code: 'AI_RESPONSE_PARSE_ERROR',
+          statusCode: response.status,
+          isRetryable: response.status >= 500
+        }
+      );
+    }
+
+    if (!response.ok || !json.success) {
+      const errPayload = json?.error || {};
+      const code = errPayload.code || `HTTP_${response.status}`;
+      const message =
+        errPayload.message ||
+        `AI service returned status ${response.status}.`;
+      const isRetryable =
+        errPayload.isRetryable ?? (response.status === 429 || response.status === 503 || response.status === 504);
+
+      throw new AiClientError(message, {
+        code,
+        isRetryable,
+        statusCode: response.status,
+        requestId: errPayload.requestId
+      });
+    }
+
+    return {
+      success: true,
+      data: json.data,
+      metadata: json.metadata
+    };
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+
+    if (err instanceof AiClientError) {
+      throw err;
+    }
+
+    if (err.name === 'AbortError' || err.message === 'CLIENT_TIMEOUT' || controller.signal.aborted) {
+      throw new AiClientError(
+        'The explanation request timed out after 12 seconds. The AI service may be experiencing high demand.',
+        {
+          code: 'CLIENT_TIMEOUT',
+          isRetryable: true
+        }
+      );
+    }
+
+    throw new AiClientError(
+      err.message || 'Network error occurred while connecting to CodeFlow AI service.',
+      {
+        code: 'NETWORK_ERROR',
+        isRetryable: true
+      }
+    );
+  }
+}
+
+/**
+ * Checks AI service configuration and health status.
+ */
+export async function checkAiHealth(): Promise<HealthResponse> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const res = await fetch('/api/ai/health', { signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (!res.ok) {
+      throw new Error(`Health check returned status ${res.status}`);
+    }
+    const json = await res.json();
+    return json;
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+    throw new AiClientError(err.message || 'AI health check failed', {
+      code: 'HEALTH_CHECK_FAILED',
+      isRetryable: true
+    });
+  }
+}

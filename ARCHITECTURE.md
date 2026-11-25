@@ -115,8 +115,8 @@ Therefore, CodeFlow implements an **explicit, educational subset** focused on co
    - Loops: `while`, `for (let i = ...; ...; ...)`.
    - Jump statements: `break`, `continue`, `return`.
 5. **Functions & Closures**:
-   - Function declarations, function expressions, arrow functions.
-   - Parameter binding, default arguments, return values.
+   - Function declarations, function expressions.
+   - Parameter binding, return values.
    - Lexical closures retaining outer environment references.
    - Call stack push/pop tracking with activation records.
 6. **Built-ins**:
@@ -125,6 +125,8 @@ Therefore, CodeFlow implements an **explicit, educational subset** focused on co
 ### Unsupported & Deferred Features (Explicitly Out of Scope for Phase 1)
 - `async / await`, `Promise`, and Event Loop microtask scheduling (deferred to future asynchronous milestone).
 - Prototypes, ES6 Classes, and `this` binding (deferred to prevent early memory model complexity).
+- Arrow functions (`=>`; use function declarations or function expressions).
+- Destructuring assignments (`[a, b] = ...`, `{ a } = ...`).
 - Generators (`function*`) and Iterators (`for...of`, `for...in`).
 - Global host objects (`window`, `document`, `fetch`, `localStorage`).
 - Module imports/exports (`import`, `export`).
@@ -252,7 +254,7 @@ flowchart TD
 
 ### Deployment Configuration Highlights:
 - **Build Output**: Vite compiles the SPA to `/dist`, served globally via Vercel CDN.
-- **Serverless Runtime**: Node.js runtime (`nodejs20.x`) for functions in `/api`.
+- **Serverless Runtime**: Node.js runtime (`nodejs26.x`) for functions in `/api`.
 - **Cold-Start Management**: Serverless AI handlers maintain lightweight dependencies (only `@google/genai` and `zod`). Heavy parsing or UI libraries are excluded from the `/api` bundle.
 - **Deadline-Based Timeout Coordination**:
   - Vercel Serverless Function Max Duration (`maxDuration`): Configurable deployment infrastructure (e.g. 15s default on Hobby, 30s+ on Pro). Application logic does not rely on platform execution kills.
