@@ -69,6 +69,7 @@ export interface AiStoreState {
     customInput?: Partial<AdapterInput>
   ) => Promise<void>;
   retryLastQuestion: () => Promise<void>;
+  cancelRequest: () => void;
   clearConversation: () => void;
 }
 
@@ -90,6 +91,8 @@ const WELCOME_MESSAGE: AiChatMessage = {
   }
 };
 
+let activeAbortController: AbortController | null = null;
+
 export const useAiStore = create<AiStoreState>((set, get) => ({
   isOpen: false,
   setIsOpen: (open) => set({ isOpen: open }),
@@ -101,6 +104,15 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
   lastRequest: null,
 
   askQuestion: async (questionType, userPrompt, customInput) => {
+    // 0. Abort any previous in-flight request before launching a new one
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+
+    const abortController = new AbortController();
+    activeAbortController = abortController;
+
     // 1. Gather Telemetry Context from Workspace Store
     const ws = useWorkspaceStore.getState();
     const adapterInput: AdapterInput = {
@@ -145,8 +157,10 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
     const requestPayload = createExplainRequest(questionType, userPrompt, adapterInput);
 
     try {
-      // 4. Dispatch Request
-      const response = await explainExecution(requestPayload);
+      // 4. Dispatch Request with abort signal
+      const response = await explainExecution(requestPayload, {
+        signal: abortController.signal
+      });
 
       // 5. Add Assistant Explanation Message
       const assistantMessage: AiChatMessage = {
@@ -193,6 +207,10 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
         isLoading: false,
         error: errorInfo
       }));
+    } finally {
+      if (activeAbortController === abortController) {
+        activeAbortController = null;
+      }
     }
   },
 
@@ -204,11 +222,24 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
     await get().askQuestion(questionType, userPrompt, adapterInput);
   },
 
+  cancelRequest: () => {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    set({ isLoading: false });
+  },
+
   clearConversation: () => {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
     set({
       messages: [WELCOME_MESSAGE],
       error: null,
-      lastRequest: null
+      lastRequest: null,
+      isLoading: false
     });
   }
 }));

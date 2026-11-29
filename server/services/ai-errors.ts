@@ -164,11 +164,13 @@ export function classifyProviderError(err: unknown): AiServiceError {
     status === 429 ||
     errorStatus === 'RESOURCE_EXHAUSTED' ||
     message.includes('resource_exhausted') ||
-    message.includes('quota') ||
     message.includes('rate limit') ||
-    message.includes('rate_limit')
+    message.includes('rate_limit') ||
+    message.includes('quota')
   ) {
     const details = Array.isArray(effectiveError.details) ? effectiveError.details : [];
+
+    // Check for QuotaFailure details
     const quotaViolation = details.find((d: any) =>
       d && typeof d === 'object' && String(d['@type'] || '').includes('QuotaFailure')
     )?.violations?.[0];
@@ -176,19 +178,38 @@ export function classifyProviderError(err: unknown): AiServiceError {
     const quotaId = String(quotaViolation?.quotaId || '').toLowerCase();
     const violationDesc = String(quotaViolation?.description || '').toLowerCase();
 
+    // Check for RetryInfo (provider-supplied retry delay, e.g. "12s" or "60s")
+    const retryInfo = details.find((d: any) =>
+      d && typeof d === 'object' && String(d['@type'] || '').includes('RetryInfo')
+    );
+    const retryDelay = typeof retryInfo?.retryDelay === 'string' ? retryInfo.retryDelay : undefined;
+
+    // Distinguish per-minute / temporary rate limits from daily / project-level quota limits
+    const isPerMinuteRateLimit =
+      Boolean(retryDelay) ||
+      message.includes('per minute') ||
+      message.includes('per_minute') ||
+      quotaMetric.includes('per_minute') ||
+      quotaMetric.includes('perminute') ||
+      quotaId.includes('perminute') ||
+      quotaId.includes('per_minute') ||
+      violationDesc.includes('per minute') ||
+      violationDesc.includes('per_minute');
+
     const isDailyOrAccountQuota =
-      message.includes('free_tier_requests') ||
-      message.includes('per day') ||
-      message.includes('per_day') ||
-      message.includes('daily') ||
-      message.includes('plan and billing') ||
-      message.includes('exceeded your current quota') ||
-      message.includes('quota exceeded') ||
-      message.includes('quota_exceeded') ||
-      quotaMetric.includes('free_tier_requests') ||
-      quotaMetric.includes('per_day') ||
-      quotaId.includes('perday') ||
-      violationDesc.includes('per day');
+      !isPerMinuteRateLimit &&
+      (message.includes('free_tier_requests') ||
+        message.includes('per day') ||
+        message.includes('per_day') ||
+        message.includes('daily') ||
+        message.includes('plan and billing') ||
+        message.includes('exceeded your current quota') ||
+        message.includes('quota exceeded') ||
+        message.includes('quota_exceeded') ||
+        quotaMetric.includes('free_tier_requests') ||
+        quotaMetric.includes('per_day') ||
+        quotaId.includes('perday') ||
+        violationDesc.includes('per day'));
 
     if (isDailyOrAccountQuota) {
       return new AiServiceError({
@@ -196,17 +217,21 @@ export function classifyProviderError(err: unknown): AiServiceError {
         statusCode: 429,
         userMessage: 'Gemini API daily request quota exceeded for your project. Please check your Google AI Studio plan and billing details, or wait for your daily quota to reset.',
         isRetryable: false,
-        internalDetails: '429 Resource Exhausted / Daily Quota Exceeded (Free Tier limit reached)',
+        internalDetails: `429 Resource Exhausted / Daily Quota Exceeded (Free Tier limit reached)${quotaId ? ` [${quotaId}]` : ''}`,
         cause: err
       });
     }
 
+    const rateLimitMessage = retryDelay
+      ? `Gemini API request rate limit reached. Please wait ${retryDelay} before trying again.`
+      : 'Gemini API request rate limit reached. Please wait a moment before trying again.';
+
     return new AiServiceError({
       code: 'AI_RATE_LIMITED',
       statusCode: 429,
-      userMessage: 'Gemini API request rate limit reached. Please wait a moment before trying again.',
+      userMessage: rateLimitMessage,
       isRetryable: true,
-      internalDetails: '429 Resource Exhausted / Rate Limited (temporary RPM/TPM limit)',
+      internalDetails: `429 Resource Exhausted / Rate Limited (temporary RPM/TPM limit)${retryDelay ? ` [retryDelay: ${retryDelay}]` : ''}`,
       cause: err
     });
   }

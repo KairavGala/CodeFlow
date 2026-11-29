@@ -118,4 +118,98 @@ describe('AI Assistant Store & Client Integration', () => {
     expect(state.messages[0].id).toBe('msg-welcome');
     expect(state.error).toBeNull();
   });
+
+  it('cancels an in-flight question via cancelRequest() and records REQUEST_CANCELLED', async () => {
+    let capturedSignal: AbortSignal | undefined;
+
+    vi.spyOn(aiClient, 'explainExecution').mockImplementation(async (_payload, options) => {
+      capturedSignal = options?.signal;
+      return new Promise((_resolve, reject) => {
+        if (options?.signal) {
+          options.signal.addEventListener('abort', () => {
+            reject(
+              new AiClientError('Explanation request was cancelled by user.', {
+                code: 'REQUEST_CANCELLED',
+                isRetryable: true
+              })
+            );
+          });
+        }
+      });
+    });
+
+    const store = useAiStore.getState();
+    const askPromise = store.askQuestion('custom', 'Tell me about closures');
+
+    // Request is in-flight
+    expect(useAiStore.getState().isLoading).toBe(true);
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // User cancels the request
+    store.cancelRequest();
+
+    await askPromise;
+
+    const state = useAiStore.getState();
+    expect(state.isLoading).toBe(false);
+    expect(state.error?.code).toBe('REQUEST_CANCELLED');
+    expect(state.error?.isRetryable).toBe(true);
+    expect(capturedSignal?.aborted).toBe(true);
+
+    const lastMsg = state.messages[state.messages.length - 1];
+    expect(lastMsg.sender).toBe('assistant');
+    expect(lastMsg.error?.code).toBe('REQUEST_CANCELLED');
+  });
+
+  it('automatically aborts a previous in-flight question when a new question is asked', async () => {
+    const signals: AbortSignal[] = [];
+
+    vi.spyOn(aiClient, 'explainExecution').mockImplementation(async (_payload, options) => {
+      if (options?.signal) {
+        signals.push(options.signal);
+      }
+      return new Promise((resolve, reject) => {
+        if (options?.signal) {
+          options.signal.addEventListener('abort', () => {
+            reject(
+              new AiClientError('Explanation request was cancelled by user.', {
+                code: 'REQUEST_CANCELLED',
+                isRetryable: true
+              })
+            );
+          });
+        }
+        // second call resolves immediately
+        if (signals.length === 2) {
+          resolve({
+            success: true,
+            data: {
+              directExplanation: 'Second question answered.',
+              reasoningSteps: [],
+              connectionToExecution: '',
+              jsConcept: 'Async Flow',
+              takeaway: 'New queries supersede old queries.'
+            }
+          });
+        }
+      });
+    });
+
+    const store = useAiStore.getState();
+    const firstPromise = store.askQuestion('custom', 'First question');
+    expect(signals.length).toBe(1);
+    expect(signals[0].aborted).toBe(false);
+
+    // Launch second question while first is pending
+    const secondPromise = store.askQuestion('custom', 'Second question');
+    expect(signals.length).toBe(2);
+    expect(signals[0].aborted).toBe(true);
+
+    await Promise.all([firstPromise, secondPromise]);
+
+    const state = useAiStore.getState();
+    expect(state.isLoading).toBe(false);
+    expect(state.error).toBeNull();
+  });
 });

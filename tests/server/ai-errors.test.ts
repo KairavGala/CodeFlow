@@ -123,4 +123,54 @@ describe('AI Error Classification Module', () => {
     expect(JSON.stringify(clientPayload)).not.toContain('postgres://');
     expect(JSON.stringify(clientPayload)).not.toContain('internalDetails');
   });
+
+  it('correctly classifies 429 with per-minute quota metric as retryable AI_RATE_LIMITED instead of daily AI_QUOTA_EXCEEDED', () => {
+    const rateLimitPayload = JSON.stringify({
+      error: {
+        code: 429,
+        message: "Quota exceeded for quota metric 'generativelanguage.googleapis.com/generate_content_requests' and limit 'GenerateRequestsPerMinutePerProjectPerModel' of quota group 'default' to model 'gemini-3.8-flash'.",
+        status: 'RESOURCE_EXHAUSTED',
+        details: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+            violations: [
+              {
+                description: 'Generate content requests per minute limit exceeded on Free Tier.',
+                quotaMetric: 'generativelanguage.googleapis.com/generate_content_requests',
+                quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier'
+              }
+            ]
+          }
+        ]
+      }
+    });
+
+    const err = classifyProviderError({ status: 429, message: rateLimitPayload });
+    expect(err.code).toBe('AI_RATE_LIMITED');
+    expect(err.statusCode).toBe(429);
+    expect(err.isRetryable).toBe(true);
+    expect(err.userMessage).toContain('rate limit reached');
+  });
+
+  it('extracts provider-supplied RetryInfo delay into AI_RATE_LIMITED user message', () => {
+    const retryInfoPayload = JSON.stringify({
+      error: {
+        code: 429,
+        message: 'Resource has been exhausted (e.g. check quota).',
+        status: 'RESOURCE_EXHAUSTED',
+        details: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            retryDelay: '15s'
+          }
+        ]
+      }
+    });
+
+    const err = classifyProviderError({ status: 429, message: retryInfoPayload });
+    expect(err.code).toBe('AI_RATE_LIMITED');
+    expect(err.statusCode).toBe(429);
+    expect(err.isRetryable).toBe(true);
+    expect(err.userMessage).toContain('15s');
+  });
 });

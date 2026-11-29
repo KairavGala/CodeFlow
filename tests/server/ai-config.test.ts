@@ -49,4 +49,23 @@ describe('AI Configuration Module', () => {
     expect(summary).not.toHaveProperty('apiKey');
     expect(JSON.stringify(summary)).not.toContain('super_secret_key');
   });
+
+  it('allows configurable deadline up to 120,000ms in local environment', () => {
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+    process.env.AI_REQUEST_DEADLINE_MS = '60000';
+
+    const config = getAiConfig();
+    expect(config.deadlineMs).toBe(60000);
+    expect(config.reserveBufferMs).toBe(1000);
+  });
+
+  it('clamps deadline to 14,000ms on Vercel to protect against 15s maxDuration timeouts', () => {
+    process.env.VERCEL = '1';
+    process.env.AI_REQUEST_DEADLINE_MS = '60000';
+
+    const config = getAiConfig();
+    expect(config.deadlineMs).toBe(14000);
+    expect(config.reserveBufferMs).toBe(1000);
+  });
 });

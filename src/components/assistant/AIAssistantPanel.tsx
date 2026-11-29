@@ -26,10 +26,25 @@ export const AIAssistantPanel: React.FC = () => {
   const messages = useAiStore((s) => s.messages);
   const isLoading = useAiStore((s) => s.isLoading);
   const askQuestion = useAiStore((s) => s.askQuestion);
+  const cancelRequest = useAiStore((s) => s.cancelRequest);
   const clearConversation = useAiStore((s) => s.clearConversation);
 
   const [inputVal, setInputVal] = useState('');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Active request elapsed timer
+  useEffect(() => {
+    if (!isLoading) {
+      setElapsedSeconds(0);
+      return;
+    }
+    setElapsedSeconds(0);
+    const interval = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isLoading]);
 
   // Auto-scroll to bottom when messages update or loading state changes
   useEffect(() => {
@@ -171,12 +186,14 @@ export const AIAssistantPanel: React.FC = () => {
           <ExplanationMessage key={msg.id} message={msg} />
         ))}
 
-        {/* Loading Spinner / Thinking Bubble */}
+        {/* Loading Spinner / Thinking Bubble with Live Elapsed Timer & Cancel Button */}
         {isLoading && (
           <div
+            data-testid="ai-loading-bubble"
             style={{
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: '8px',
               padding: '8px 12px',
               backgroundColor: '#0c1322',
@@ -186,8 +203,43 @@ export const AIAssistantPanel: React.FC = () => {
               fontSize: '11.5px'
             }}
           >
-            <Loader2 size={14} className="animate-spin" />
-            <span>Analyzing execution telemetry with Gemini...</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+              <Loader2 size={14} className="animate-spin" style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                Analyzing execution telemetry with Gemini... ({elapsedSeconds}s)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => cancelRequest()}
+              data-testid="ai-cancel-button"
+              style={{
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                color: '#f87171',
+                borderRadius: '4px',
+                padding: '2px 8px',
+                fontSize: '11px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                flexShrink: 0,
+                transition: 'all 0.15s ease'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.3)';
+                e.currentTarget.style.color = '#fca5a5';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                e.currentTarget.style.color = '#f87171';
+              }}
+            >
+              <X size={12} />
+              <span>Cancel</span>
+            </button>
           </div>
         )}
       </div>

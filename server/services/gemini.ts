@@ -96,6 +96,7 @@ export async function generateText(
 
   while (attempt < config.maxAttempts) {
     attempt++;
+    const attemptStartTime = Date.now();
     const elapsed = Date.now() - startTime;
     const remainingBudget = overallDeadlineMs - elapsed;
 
@@ -230,6 +231,24 @@ export async function generateText(
         throw classified;
       }
 
+      // Avoid automatic retries that multiply long-running requests or consume quota:
+      // If the individual attempt took > 3500ms, automatic immediate retries within the same
+      // HTTP connection multiply queue latency and consume rate limit quota.
+      const attemptDuration = Date.now() - attemptStartTime;
+      if (attemptDuration > 3500) {
+        const durationMs = Date.now() - startTime;
+        logTelemetry({
+          requestId,
+          provider: 'google',
+          model: config.model,
+          durationMs,
+          attempt,
+          status: 'ERROR',
+          errorCategory: classified.code
+        });
+        throw classified;
+      }
+
       // Calculate backoff delay with randomized jitter
       const backoffDelay = Math.min(800 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 300), 2000);
       const timeAfterBackoff = remainingBudget - backoffDelay;
@@ -310,6 +329,7 @@ export async function generateStructured<T>(
 
   while (attempt < config.maxAttempts) {
     attempt++;
+    const attemptStartTime = Date.now();
     const elapsed = Date.now() - startTime;
     const remainingBudget = overallDeadlineMs - elapsed;
 
@@ -460,6 +480,24 @@ export async function generateStructured<T>(
       lastError = classified;
 
       if (!classified.isRetryable || attempt >= config.maxAttempts) {
+        const durationMs = Date.now() - startTime;
+        logTelemetry({
+          requestId,
+          provider: 'google',
+          model: config.model,
+          durationMs,
+          attempt,
+          status: 'ERROR',
+          errorCategory: classified.code
+        });
+        throw classified;
+      }
+
+      // Avoid automatic retries that multiply long-running requests or consume quota:
+      // If the individual attempt took > 3500ms, automatic immediate retries within the same
+      // HTTP connection multiply queue latency and consume rate limit quota.
+      const attemptDuration = Date.now() - attemptStartTime;
+      if (attemptDuration > 3500) {
         const durationMs = Date.now() - startTime;
         logTelemetry({
           requestId,

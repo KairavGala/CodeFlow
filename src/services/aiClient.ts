@@ -11,7 +11,7 @@ import {
   HealthResponse
 } from '../../server/schemas/ai.js';
 
-export const CLIENT_TIMEOUT_MS = 12000;
+export const CLIENT_TIMEOUT_MS = 16000;
 
 export interface AiClientResult<T> {
   success: boolean;
@@ -64,7 +64,11 @@ export async function explainExecution(
 
   // Link external abort signal if provided
   if (options?.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
+    if (options.signal.aborted) {
+      controller.abort(new Error('REQUEST_CANCELLED'));
+    } else {
+      options.signal.addEventListener('abort', () => controller.abort(new Error('REQUEST_CANCELLED')));
+    }
   }
 
   try {
@@ -123,9 +127,19 @@ export async function explainExecution(
       throw err;
     }
 
-    if (err.name === 'AbortError' || err.message === 'CLIENT_TIMEOUT' || controller.signal.aborted) {
+    if (err.name === 'AbortError' || err.message === 'CLIENT_TIMEOUT' || err.message === 'REQUEST_CANCELLED' || controller.signal.aborted) {
+      if (options?.signal?.aborted || err.message === 'REQUEST_CANCELLED') {
+        throw new AiClientError(
+          'Explanation request was cancelled by user.',
+          {
+            code: 'REQUEST_CANCELLED',
+            isRetryable: true
+          }
+        );
+      }
+
       throw new AiClientError(
-        'The explanation request timed out after 12 seconds. The AI service may be experiencing high demand.',
+        `The explanation request timed out after ${Math.round(timeoutMs / 1000)} seconds. The AI service may be experiencing high queue latency.`,
         {
           code: 'CLIENT_TIMEOUT',
           isRetryable: true

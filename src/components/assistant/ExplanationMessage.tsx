@@ -147,9 +147,10 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
       {/* Assistant Error State */}
       {!isUser && error && (
         <div
+          data-testid="ai-error-message"
           style={{
-            backgroundColor: '#1c131a',
-            border: '1px solid #7f1d1d',
+            backgroundColor: error.code === 'REQUEST_CANCELLED' ? '#141824' : '#1c131a',
+            border: `1px solid ${error.code === 'REQUEST_CANCELLED' ? '#334155' : '#7f1d1d'}`,
             borderRadius: '6px',
             padding: '8px 10px',
             marginTop: '4px',
@@ -158,11 +159,11 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
             gap: '6px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#f87171' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: error.code === 'REQUEST_CANCELLED' ? '#94a3b8' : '#f87171' }}>
             <AlertTriangle size={14} />
             <span style={{ fontWeight: 600 }}>{error.code}</span>
           </div>
-          <div style={{ color: '#fca5a5', fontSize: '11px' }}>{error.message}</div>
+          <div style={{ color: error.code === 'REQUEST_CANCELLED' ? '#cbd5e1' : '#fca5a5', fontSize: '11px' }}>{error.message}</div>
           {error.isRetryable && (
             <div style={{ paddingTop: '2px' }}>
               <button
@@ -172,9 +173,9 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
-                  backgroundColor: '#7f1d1d',
+                  backgroundColor: error.code === 'REQUEST_CANCELLED' ? '#1e293b' : '#7f1d1d',
                   color: '#ffffff',
-                  border: 'none',
+                  border: error.code === 'REQUEST_CANCELLED' ? '1px solid #475569' : 'none',
                   borderRadius: '4px',
                   padding: '4px 10px',
                   fontSize: '11px',

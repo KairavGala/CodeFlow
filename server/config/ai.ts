@@ -65,8 +65,26 @@ export function getAiConfig(): AiConfig {
   const apiKey = rawKey.trim().replace(/^['"](.*)['"]$/, '$1').trim();
   const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   
-  const parsedDeadline = parseInt(process.env.AI_REQUEST_DEADLINE_MS || '9000', 10);
-  const deadlineMs = isNaN(parsedDeadline) || parsedDeadline < 3000 ? 9000 : parsedDeadline;
+  const rawDeadline = process.env.AI_REQUEST_DEADLINE_MS;
+  const parsedDeadline = rawDeadline ? parseInt(rawDeadline, 10) : NaN;
+  const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV === 'production');
+  
+  // Enforce hosting limits: on Vercel (maxDuration: 15s), clamp to at most 14,000ms with 1,000ms reserve buffer.
+  // In local development, allow configurable deadlines up to 120,000ms without artificial hosting caps.
+  let deadlineMs = isNaN(parsedDeadline) || parsedDeadline < 3000 ? 9000 : parsedDeadline;
+  if (isVercel) {
+    deadlineMs = Math.min(14000, deadlineMs);
+  }
+
+  const parsedSingleAttempt = parseInt(process.env.AI_SINGLE_ATTEMPT_MAX_MS || '', 10);
+  let singleAttemptMaxMs = 5000;
+  if (!isNaN(parsedSingleAttempt) && parsedSingleAttempt >= 1000) {
+    singleAttemptMaxMs = parsedSingleAttempt;
+  } else if (isVercel) {
+    singleAttemptMaxMs = 13000;
+  } else if (rawDeadline && !isNaN(parsedDeadline)) {
+    singleAttemptMaxMs = Math.min(120000, Math.max(5000, deadlineMs - 1000));
+  }
 
   const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';
 
@@ -74,7 +92,7 @@ export function getAiConfig(): AiConfig {
     apiKey,
     model,
     deadlineMs,
-    singleAttemptMaxMs: 5000,
+    singleAttemptMaxMs,
     minRetryBudgetMs: 2500,
     reserveBufferMs: 1000,
     maxAttempts: 3,
