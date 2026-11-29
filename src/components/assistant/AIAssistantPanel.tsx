@@ -12,6 +12,7 @@ import { ExplanationMessage } from './ExplanationMessage.js';
 import { QuickActions } from './QuickActions.js';
 import {
   Sparkles,
+  Zap,
   Trash2,
   X,
   Send,
@@ -26,6 +27,7 @@ export const AIAssistantPanel: React.FC = () => {
   const messages = useAiStore((s) => s.messages);
   const isLoading = useAiStore((s) => s.isLoading);
   const askQuestion = useAiStore((s) => s.askQuestion);
+  const askGemini = useAiStore((s) => s.askGemini);
   const cancelRequest = useAiStore((s) => s.cancelRequest);
   const clearConversation = useAiStore((s) => s.clearConversation);
 
@@ -58,7 +60,15 @@ export const AIAssistantPanel: React.FC = () => {
     const trimmed = inputVal.trim();
     if (!trimmed || isLoading) return;
 
-    askQuestion('custom', trimmed);
+    askQuestion('custom', trimmed, undefined, { source: 'local' });
+    setInputVal('');
+  };
+
+  const handleAskGemini = () => {
+    const trimmed = inputVal.trim();
+    if (!trimmed || isLoading) return;
+
+    askGemini(trimmed);
     setInputVal('');
   };
 
@@ -98,13 +108,13 @@ export const AIAssistantPanel: React.FC = () => {
               width: '20px',
               height: '20px',
               borderRadius: '5px',
-              background: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)',
+              background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}
           >
-            <Sparkles size={12} color="#ffffff" />
+            <Zap size={12} color="#ffffff" />
           </div>
           <span style={{ fontSize: '12px', fontWeight: 700, color: '#f1f5f9' }}>
             AI Assistant
@@ -112,14 +122,15 @@ export const AIAssistantPanel: React.FC = () => {
           <span
             style={{
               fontSize: '10px',
-              backgroundColor: '#131f37',
-              color: '#38bdf8',
-              padding: '1px 5px',
+              backgroundColor: '#064e3b',
+              color: '#6ee7b7',
+              padding: '1px 6px',
               borderRadius: '3px',
-              fontWeight: 500
+              fontWeight: 600,
+              border: '1px solid #065f46'
             }}
           >
-            Gemini
+            ⚡ Offline-First
           </span>
         </div>
 
@@ -277,27 +288,58 @@ export const AIAssistantPanel: React.FC = () => {
             outline: 'none',
             fontFamily: 'inherit'
           }}
-          onFocus={(e) => (e.currentTarget.style.borderColor = '#0284c7')}
+          onFocus={(e) => (e.currentTarget.style.borderColor = '#059669')}
           onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
         />
         <button
           type="submit"
           disabled={isLoading || !inputVal.trim()}
-          title="Send Question"
+          title="Ask Local Tutor (Instant, Offline)"
+          data-testid="ai-ask-local-btn"
           style={{
-            backgroundColor: inputVal.trim() && !isLoading ? '#0284c7' : '#1e293b',
+            backgroundColor: inputVal.trim() && !isLoading ? '#059669' : '#1e293b',
             color: inputVal.trim() && !isLoading ? '#ffffff' : '#64748b',
             border: 'none',
             borderRadius: '5px',
-            padding: '6px 10px',
+            padding: '6px 9px',
             cursor: inputVal.trim() && !isLoading ? 'pointer' : 'not-allowed',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            gap: '4px',
+            fontSize: '11px',
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
             transition: 'background-color 0.15s ease'
           }}
         >
-          <Send size={13} />
+          <Zap size={12} />
+          <span>Ask Local</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleAskGemini}
+          disabled={isLoading || !inputVal.trim()}
+          title="Ask Google Gemini (Cloud, Optional)"
+          data-testid="ai-ask-gemini-btn"
+          style={{
+            backgroundColor: inputVal.trim() && !isLoading ? 'rgba(2, 132, 199, 0.2)' : 'transparent',
+            border: '1px solid',
+            borderColor: inputVal.trim() && !isLoading ? '#0284c7' : '#1e293b',
+            color: inputVal.trim() && !isLoading ? '#38bdf8' : '#475569',
+            borderRadius: '5px',
+            padding: '6px 9px',
+            cursor: inputVal.trim() && !isLoading ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            fontSize: '11px',
+            fontWeight: 500,
+            whiteSpace: 'nowrap',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <Sparkles size={12} />
+          <span>Ask Gemini</span>
         </button>
       </form>
     </div>

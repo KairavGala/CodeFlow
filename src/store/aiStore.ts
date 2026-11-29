@@ -3,6 +3,7 @@
  * 
  * Manages the AI Learning Assistant state, message history, request lifecycle,
  * retries, and bridges execution telemetry from useWorkspaceStore.
+ * Supports offline-first deterministic local explanations and optional Gemini cloud queries.
  */
 
 import { create } from 'zustand';
@@ -19,6 +20,7 @@ import {
   AiClientError,
   explainExecution
 } from '../services/aiClient.js';
+import { generateLocalExplanation } from '../services/localExplanationService.js';
 import { useWorkspaceStore } from './workspaceStore.js';
 
 export interface AiChatMessage {
@@ -28,6 +30,7 @@ export interface AiChatMessage {
   questionType?: QuestionType;
   userPrompt?: string;
   explanation?: AiExplainResponse;
+  source?: 'local' | 'gemini';
   error?: {
     code: string;
     message: string;
@@ -38,6 +41,10 @@ export interface AiChatMessage {
     line?: number | null;
     description?: string;
   };
+}
+
+export interface AskQuestionOptions {
+  source?: 'local' | 'gemini';
 }
 
 export interface AiStoreState {
@@ -60,12 +67,18 @@ export interface AiStoreState {
     questionType: QuestionType;
     userPrompt?: string;
     adapterInput: AdapterInput;
+    source: 'local' | 'gemini';
   } | null;
 
   // Actions
   askQuestion: (
     questionType: QuestionType,
     userPrompt?: string,
+    customInput?: Partial<AdapterInput>,
+    options?: AskQuestionOptions
+  ) => Promise<void>;
+  askGemini: (
+    userPrompt: string,
     customInput?: Partial<AdapterInput>
   ) => Promise<void>;
   retryLastQuestion: () => Promise<void>;
@@ -77,17 +90,18 @@ const WELCOME_MESSAGE: AiChatMessage = {
   id: 'msg-welcome',
   sender: 'assistant',
   timestamp: Date.now(),
+  source: 'local',
   explanation: {
-    directExplanation: 'Hello! I am your CodeFlow AI Learning Assistant. Step through your code or run it to see how JavaScript executes. You can ask me to explain any step, variable change, branch decision, function call, or error.',
+    directExplanation: 'Hello! I am your CodeFlow AI Learning Assistant. All quick actions below provide instant, deterministic explanations grounded directly in your recorded runtime telemetry without requiring API keys or network access.',
     reasoningSteps: [
-      'Write or load a JavaScript program in the editor.',
-      'Click Run to parse and record step-by-step execution.',
+      'Write or load a JavaScript program in the editor and click Execute.',
       'Use the Playback Controls to step forward, backward, or jump to any step.',
-      'Click any Quick Action below or type a question to get instant execution-aware tutoring.'
+      'Click any Quick Action below for instant local execution analysis (Explain Step, Variable Change, Branch Decision, Call Stack, or Summary).',
+      'For open-ended questions, you can ask the local tutor or optionally query Google Gemini.'
     ],
-    connectionToExecution: 'All explanations are directly grounded in your real recorded execution telemetry.',
-    jsConcept: 'Interactive Program Comprehension',
-    takeaway: 'Step-by-step execution observation builds deeper mental models than static reading.'
+    connectionToExecution: 'Local explanations are computed deterministically from active AST snapshots and events.',
+    jsConcept: 'Interactive Deterministic Program Comprehension',
+    takeaway: 'Observing concrete execution telemetry builds stronger mental models than theoretical speculation.'
   }
 };
 
@@ -103,15 +117,14 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
   error: null,
   lastRequest: null,
 
-  askQuestion: async (questionType, userPrompt, customInput) => {
+  askQuestion: async (questionType, userPrompt, customInput, options) => {
+    const requestedSource: 'local' | 'gemini' = options?.source ?? 'local';
+
     // 0. Abort any previous in-flight request before launching a new one
     if (activeAbortController) {
       activeAbortController.abort();
       activeAbortController = null;
     }
-
-    const abortController = new AbortController();
-    activeAbortController = abortController;
 
     // 1. Gather Telemetry Context from Workspace Store
     const ws = useWorkspaceStore.getState();
@@ -139,6 +152,7 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
       timestamp: Date.now(),
       questionType,
       userPrompt,
+      source: requestedSource,
       stepContext: {
         step: currentStepNum,
         line: currentLineNum,
@@ -146,14 +160,55 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
       }
     };
 
+    // If local explanation requested (default):
+    if (requestedSource === 'local') {
+      const explanation = generateLocalExplanation(questionType, userPrompt, adapterInput);
+
+      const assistantMessage: AiChatMessage = {
+        id: `msg-ai-${Date.now()}`,
+        sender: 'assistant',
+        timestamp: Date.now(),
+        questionType,
+        source: 'local',
+        explanation,
+        stepContext: {
+          step: currentStepNum,
+          line: currentLineNum,
+          description: currentEventDesc
+        }
+      };
+
+      set((state) => ({
+        messages: [...state.messages, userMessage, assistantMessage],
+        isLoading: false,
+        error: null,
+        lastRequest: {
+          questionType,
+          userPrompt,
+          adapterInput,
+          source: 'local'
+        }
+      }));
+      return;
+    }
+
+    // 3. Otherwise: Cloud Gemini Request
+    const abortController = new AbortController();
+    activeAbortController = abortController;
+
     set((state) => ({
       messages: [...state.messages, userMessage],
       isLoading: true,
       error: null,
-      lastRequest: { questionType, userPrompt, adapterInput }
+      lastRequest: {
+        questionType,
+        userPrompt,
+        adapterInput,
+        source: 'gemini'
+      }
     }));
 
-    // 3. Prepare AI Request Payload
+    // Prepare AI Request Payload
     const requestPayload = createExplainRequest(questionType, userPrompt, adapterInput);
 
     try {
@@ -168,6 +223,7 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
         sender: 'assistant',
         timestamp: Date.now(),
         questionType,
+        source: 'gemini',
         explanation: response.data,
         stepContext: {
           step: currentStepNum,
@@ -194,6 +250,7 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
         sender: 'assistant',
         timestamp: Date.now(),
         questionType,
+        source: 'gemini',
         error: errorInfo,
         stepContext: {
           step: currentStepNum,
@@ -214,12 +271,16 @@ export const useAiStore = create<AiStoreState>((set, get) => ({
     }
   },
 
+  askGemini: async (userPrompt, customInput) => {
+    return get().askQuestion('custom', userPrompt, customInput, { source: 'gemini' });
+  },
+
   retryLastQuestion: async () => {
     const { lastRequest, isLoading } = get();
     if (!lastRequest || isLoading) return;
 
-    const { questionType, userPrompt, adapterInput } = lastRequest;
-    await get().askQuestion(questionType, userPrompt, adapterInput);
+    const { questionType, userPrompt, adapterInput, source } = lastRequest;
+    await get().askQuestion(questionType, userPrompt, adapterInput, { source });
   },
 
   cancelRequest: () => {

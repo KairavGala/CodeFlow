@@ -69,11 +69,18 @@ export function getAiConfig(): AiConfig {
   const parsedDeadline = rawDeadline ? parseInt(rawDeadline, 10) : NaN;
   const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV === 'production');
   
-  // Enforce hosting limits: on Vercel (maxDuration: 15s), clamp to at most 14,000ms with 1,000ms reserve buffer.
-  // In local development, allow configurable deadlines up to 120,000ms without artificial hosting caps.
-  let deadlineMs = isNaN(parsedDeadline) || parsedDeadline < 3000 ? 9000 : parsedDeadline;
+  // Enforce hosting limits: on Vercel (maxDuration: 15s), default to 14,000ms with 1,000ms reserve buffer.
+  // If explicitly configured, clamp to at most 14,000ms.
+  // In local development, default to 9,000ms and allow configurable deadlines up to 120,000ms.
+  let deadlineMs: number;
   if (isVercel) {
-    deadlineMs = Math.min(14000, deadlineMs);
+    deadlineMs = rawDeadline && !isNaN(parsedDeadline) && parsedDeadline >= 3000
+      ? Math.min(14000, parsedDeadline)
+      : 14000;
+  } else {
+    deadlineMs = rawDeadline && !isNaN(parsedDeadline) && parsedDeadline >= 3000
+      ? Math.min(120000, parsedDeadline)
+      : 9000;
   }
 
   const parsedSingleAttempt = parseInt(process.env.AI_SINGLE_ATTEMPT_MAX_MS || '', 10);
@@ -81,12 +88,23 @@ export function getAiConfig(): AiConfig {
   if (!isNaN(parsedSingleAttempt) && parsedSingleAttempt >= 1000) {
     singleAttemptMaxMs = parsedSingleAttempt;
   } else if (isVercel) {
-    singleAttemptMaxMs = 13000;
+    singleAttemptMaxMs = Math.max(5000, deadlineMs - 1000);
   } else if (rawDeadline && !isNaN(parsedDeadline)) {
     singleAttemptMaxMs = Math.min(120000, Math.max(5000, deadlineMs - 1000));
   }
 
   const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';
+  const isProduction = isVercel || environment === 'production';
+
+  // Disable automatic generation retries in production:
+  // One user action should produce at most one provider request.
+  const parsedMaxAttempts = parseInt(process.env.AI_MAX_ATTEMPTS || '', 10);
+  let maxAttempts = 1;
+  if (!isNaN(parsedMaxAttempts) && parsedMaxAttempts >= 1) {
+    maxAttempts = parsedMaxAttempts;
+  } else if (!isProduction && process.env.NODE_ENV === 'test') {
+    maxAttempts = 3;
+  }
 
   return {
     apiKey,
@@ -95,7 +113,7 @@ export function getAiConfig(): AiConfig {
     singleAttemptMaxMs,
     minRetryBudgetMs: 2500,
     reserveBufferMs: 1000,
-    maxAttempts: 3,
+    maxAttempts,
     environment
   };
 }

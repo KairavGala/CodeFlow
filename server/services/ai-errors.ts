@@ -16,6 +16,8 @@ export type AiErrorCode =
   | 'AI_INVALID_SCHEMA'
   | 'AI_INVALID_RESPONSE'
   | 'AI_CONFIGURATION_ERROR'
+  | 'AI_BAD_GATEWAY'
+  | 'AI_NETWORK_ERROR'
   | 'AI_INTERNAL_ERROR';
 
 export interface AiServiceErrorParams {
@@ -72,24 +74,6 @@ export function classifyProviderError(err: unknown): AiServiceError {
     return err;
   }
 
-  // Handle AbortError / Timeout
-  if (
-    err instanceof Error &&
-    (err.name === 'AbortError' ||
-      err.message.toLowerCase().includes('abort') ||
-      err.message.toLowerCase().includes('timeout') ||
-      err.message.toLowerCase().includes('deadline'))
-  ) {
-    return new AiServiceError({
-      code: 'AI_TIMEOUT',
-      statusCode: 504,
-      userMessage: 'The AI request timed out. Please try again.',
-      isRetryable: false,
-      internalDetails: err.message,
-      cause: err
-    });
-  }
-
   // Inspect error objects for HTTP status or message indicators
   const errObj = (err && typeof err === 'object') ? (err as Record<string, any>) : {};
 
@@ -123,6 +107,35 @@ export function classifyProviderError(err: unknown): AiServiceError {
     ''
   ).toLowerCase();
   const errorStatus = String(effectiveError.status || errObj.error?.status || '').toUpperCase();
+  const errorName = String(errObj.name || (err instanceof Error ? err.name : '') || '');
+
+  // 1. Timeout / Abort / Deadline Exceeded (HTTP 504)
+  // Must be evaluated first to ensure 504s and aborted requests are NEVER misclassified
+  // as AI_UPSTREAM_UNAVAILABLE even if their message contains "unavailable" or "service unavailable".
+  const isTimeout =
+    errorName === 'AbortError' ||
+    errorName === 'APIUserAbortError' ||
+    errorName === 'APIConnectionTimeoutError' ||
+    status === 504 ||
+    errorStatus === 'DEADLINE_EXCEEDED' ||
+    errorStatus === 'GATEWAY_TIMEOUT' ||
+    message.includes('deadline_exceeded') ||
+    message.includes('deadline exceeded') ||
+    message.includes('gateway timeout') ||
+    message.includes('timed out') ||
+    message.includes('timeout') ||
+    message.includes('abort');
+
+  if (isTimeout) {
+    return new AiServiceError({
+      code: 'AI_TIMEOUT',
+      statusCode: 504,
+      userMessage: 'The AI request timed out. Please try again.',
+      isRetryable: false,
+      internalDetails: message || errorName || '504 Gateway Timeout / Deadline Exceeded',
+      cause: err
+    });
+  }
 
   // 1. Authentication & Permission Errors (Non-retryable)
   if (status === 401 || message.includes('api_key_invalid') || message.includes('api key not valid')) {
@@ -236,28 +249,60 @@ export function classifyProviderError(err: unknown): AiServiceError {
     });
   }
 
-  // 4. Upstream Server Unavailable (Retryable if budget permits)
-  if (
+  // 4. Confirmed Google Upstream Overload / Unavailable (HTTP 503)
+  // Only genuine Google 503 / UNAVAILABLE / high-demand signals.
+  // Never label a generic network failure or bad gateway as a confirmed Google 503.
+  const isGoogle503 =
     status === 503 ||
-    status === 502 ||
     errorStatus === 'UNAVAILABLE' ||
-    message.includes('unavailable') ||
-    message.includes('overloaded') ||
     message.includes('high demand') ||
     message.includes('spikes in demand') ||
-    message.includes('service unavailable')
-  ) {
+    message.includes('overloaded') ||
+    (message.includes('unavailable') && !message.includes('network') && !message.includes('gateway'));
+
+  if (isGoogle503) {
     return new AiServiceError({
       code: 'AI_UPSTREAM_UNAVAILABLE',
       statusCode: 503,
       userMessage: 'Google Gemini service is temporarily overloaded or unavailable. Please retry shortly.',
       isRetryable: true,
-      internalDetails: '503 Service Unavailable',
+      internalDetails: '503 Service Unavailable / Model Overloaded',
       cause: err
     });
   }
 
-  // 5. Default Fallback Internal Error
+  // 5. Bad Gateway (HTTP 502)
+  if (status === 502 || message.includes('bad gateway')) {
+    return new AiServiceError({
+      code: 'AI_BAD_GATEWAY',
+      statusCode: 502,
+      userMessage: 'Received an invalid response from the upstream gateway or server (HTTP 502). Please retry.',
+      isRetryable: true,
+      internalDetails: message || '502 Bad Gateway',
+      cause: err
+    });
+  }
+
+  // 6. Network Connection Error
+  if (
+    message.includes('econnrefused') ||
+    message.includes('econnreset') ||
+    message.includes('enotfound') ||
+    message.includes('fetch failed') ||
+    message.includes('failed to fetch') ||
+    message.includes('network error')
+  ) {
+    return new AiServiceError({
+      code: 'AI_NETWORK_ERROR',
+      statusCode: 503,
+      userMessage: 'A network error occurred while communicating with the AI service. Please check your connection.',
+      isRetryable: true,
+      internalDetails: message.slice(0, 200),
+      cause: err
+    });
+  }
+
+  // 7. Default Fallback Internal Error
   return new AiServiceError({
     code: 'AI_INTERNAL_ERROR',
     statusCode: 500,

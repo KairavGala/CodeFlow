@@ -87,7 +87,40 @@ export async function explainExecution(
     try {
       json = await response.json();
     } catch {
-      // Failed to parse JSON response body
+      // Failed to parse JSON response body (e.g. Vercel edge 504 FUNCTION_INVOCATION_TIMEOUT plain text / HTML)
+      if (response.status === 504) {
+        throw new AiClientError(
+          'The AI request timed out before the server could finish generating an explanation (HTTP 504).',
+          {
+            code: 'AI_TIMEOUT',
+            statusCode: 504,
+            isRetryable: true
+          }
+        );
+      }
+
+      if (response.status === 502) {
+        throw new AiClientError(
+          'Bad gateway response from the server (HTTP 502). Please retry.',
+          {
+            code: 'AI_BAD_GATEWAY',
+            statusCode: 502,
+            isRetryable: true
+          }
+        );
+      }
+
+      if (response.status === 503) {
+        throw new AiClientError(
+          'The AI service is temporarily unavailable (HTTP 503). Please retry shortly.',
+          {
+            code: 'SERVICE_UNAVAILABLE',
+            statusCode: 503,
+            isRetryable: true
+          }
+        );
+      }
+
       throw new AiClientError(
         `Failed to parse response from AI service (status ${response.status}).`,
         {
@@ -100,7 +133,11 @@ export async function explainExecution(
 
     if (!response.ok || !json.success) {
       const errPayload = json?.error || {};
-      const code = errPayload.code || `HTTP_${response.status}`;
+      const code =
+        errPayload.code ||
+        (response.status === 504
+          ? 'AI_TIMEOUT'
+          : `HTTP_${response.status}`);
       const message =
         errPayload.message ||
         `AI service returned status ${response.status}.`;

@@ -48,7 +48,7 @@ describe('AI Assistant Store & Client Integration', () => {
       sourceCode: 'let count = 5;\ncount++;',
       currentStep: 1,
       totalSteps: 2
-    });
+    }, { source: 'gemini' });
 
     const messages = useAiStore.getState().messages;
     expect(messages.length).toBe(3); // Welcome + User + Assistant
@@ -94,7 +94,7 @@ describe('AI Assistant Store & Client Integration', () => {
       sourceCode: 'let a = 1;',
       currentStep: 0,
       totalSteps: 1
-    });
+    }, { source: 'gemini' });
 
     const errState = useAiStore.getState();
     expect(errState.error?.code).toBe('AI_UPSTREAM_UNAVAILABLE');
@@ -139,7 +139,7 @@ describe('AI Assistant Store & Client Integration', () => {
     });
 
     const store = useAiStore.getState();
-    const askPromise = store.askQuestion('custom', 'Tell me about closures');
+    const askPromise = store.askGemini('Tell me about closures');
 
     // Request is in-flight
     expect(useAiStore.getState().isLoading).toBe(true);
@@ -197,12 +197,12 @@ describe('AI Assistant Store & Client Integration', () => {
     });
 
     const store = useAiStore.getState();
-    const firstPromise = store.askQuestion('custom', 'First question');
+    const firstPromise = store.askGemini('First question');
     expect(signals.length).toBe(1);
     expect(signals[0].aborted).toBe(false);
 
     // Launch second question while first is pending
-    const secondPromise = store.askQuestion('custom', 'Second question');
+    const secondPromise = store.askGemini('Second question');
     expect(signals.length).toBe(2);
     expect(signals[0].aborted).toBe(true);
 
@@ -211,5 +211,43 @@ describe('AI Assistant Store & Client Integration', () => {
     const state = useAiStore.getState();
     expect(state.isLoading).toBe(false);
     expect(state.error).toBeNull();
+  });
+
+  it('routes quick actions to deterministic local explanations without calling Gemini', async () => {
+    const explainSpy = vi.spyOn(aiClient, 'explainExecution');
+
+    const store = useAiStore.getState();
+    await store.askQuestion('step', undefined, {
+      sourceCode: 'let x = 10;',
+      currentStep: 0,
+      totalSteps: 1,
+      currentEvent: {
+        id: 'evt-0',
+        index: 0,
+        type: 'variable_declare',
+        variable: 'x',
+        description: 'Declared variable x',
+        location: { line: 1, column: 0 },
+        environmentId: null,
+        callFrameId: null,
+        timestamp: Date.now()
+      }
+    });
+
+    // Zero calls to upstream Gemini client
+    expect(explainSpy).not.toHaveBeenCalled();
+
+    const messages = useAiStore.getState().messages;
+    expect(messages.length).toBe(3); // Welcome + User + Assistant
+
+    const userMsg = messages[1];
+    expect(userMsg.source).toBe('local');
+    expect(userMsg.questionType).toBe('step');
+
+    const aiMsg = messages[2];
+    expect(aiMsg.source).toBe('local');
+    expect(aiMsg.explanation).toBeDefined();
+    expect(aiMsg.explanation?.directExplanation).toContain('Declared variable "x" at line 1');
+    expect(useAiStore.getState().isLoading).toBe(false);
   });
 });

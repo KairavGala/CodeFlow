@@ -10,6 +10,7 @@ import React from 'react';
 import { AiChatMessage, useAiStore } from '../../store/aiStore.js';
 import {
   Sparkles,
+  Zap,
   User,
   AlertTriangle,
   RotateCw,
@@ -91,15 +92,40 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
                   width: '18px',
                   height: '18px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)',
+                  background: message.source === 'gemini'
+                    ? 'linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)'
+                    : 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}
               >
-                <Sparkles size={11} color="#ffffff" />
+                {message.source === 'gemini' ? (
+                  <Sparkles size={11} color="#ffffff" />
+                ) : (
+                  <Zap size={11} color="#ffffff" />
+                )}
               </div>
-              <span style={{ fontWeight: 600, color: '#38bdf8' }}>CodeFlow Assistant</span>
+              <span style={{ fontWeight: 600, color: message.source === 'gemini' ? '#38bdf8' : '#34d399' }}>
+                {message.source === 'gemini' ? 'Gemini Assistant' : 'Local Tutor'}
+              </span>
+              <span
+                data-testid={`tutor-badge-${message.source ?? 'local'}`}
+                style={{
+                  fontSize: '9.5px',
+                  padding: '1px 5px',
+                  borderRadius: '3px',
+                  fontWeight: 600,
+                  backgroundColor: message.source === 'gemini' ? '#131f37' : '#064e3b',
+                  color: message.source === 'gemini' ? '#38bdf8' : '#6ee7b7',
+                  border: message.source === 'gemini' ? '1px solid #1e3a5f' : '1px solid #065f46',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px'
+                }}
+              >
+                {message.source === 'gemini' ? '✨ Gemini Cloud Assistant' : '⚡ Local Tutor (Offline)'}
+              </span>
             </>
           )}
 
@@ -152,18 +178,44 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
             backgroundColor: error.code === 'REQUEST_CANCELLED' ? '#141824' : '#1c131a',
             border: `1px solid ${error.code === 'REQUEST_CANCELLED' ? '#334155' : '#7f1d1d'}`,
             borderRadius: '6px',
-            padding: '8px 10px',
+            padding: '10px 12px',
             marginTop: '4px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px'
+            gap: '8px'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: error.code === 'REQUEST_CANCELLED' ? '#94a3b8' : '#f87171' }}>
             <AlertTriangle size={14} />
-            <span style={{ fontWeight: 600 }}>{error.code}</span>
+            <span style={{ fontWeight: 600 }}>
+              {error.code === 'AI_TIMEOUT' || error.code === 'AI_UPSTREAM_UNAVAILABLE'
+                ? 'AI Tutor Temporarily Unavailable'
+                : error.code}
+            </span>
+            <span style={{ fontSize: '10px', color: '#64748b' }}>({error.code})</span>
           </div>
-          <div style={{ color: error.code === 'REQUEST_CANCELLED' ? '#cbd5e1' : '#fca5a5', fontSize: '11px' }}>{error.message}</div>
+
+          <div style={{ color: error.code === 'REQUEST_CANCELLED' ? '#cbd5e1' : '#fca5a5', fontSize: '11px', lineHeight: 1.5 }}>
+            {error.message}
+          </div>
+
+          {/* Offline Visual Execution Reassurance */}
+          {(error.code === 'AI_TIMEOUT' || error.code === 'AI_UPSTREAM_UNAVAILABLE') && (
+            <div
+              style={{
+                backgroundColor: 'rgba(2, 132, 199, 0.08)',
+                border: '1px solid rgba(2, 132, 199, 0.25)',
+                borderRadius: '4px',
+                padding: '6px 8px',
+                color: '#94a3b8',
+                fontSize: '10.5px',
+                lineHeight: 1.4
+              }}
+            >
+              💡 <strong style={{ color: '#38bdf8' }}>Offline Execution Active:</strong> Code execution, step playback, and visual inspection remain fully operational offline.
+            </div>
+          )}
+
           {error.isRetryable && (
             <div style={{ paddingTop: '2px' }}>
               <button

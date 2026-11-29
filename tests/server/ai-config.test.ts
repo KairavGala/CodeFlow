@@ -66,6 +66,33 @@ describe('AI Configuration Module', () => {
 
     const config = getAiConfig();
     expect(config.deadlineMs).toBe(14000);
+    expect(config.singleAttemptMaxMs).toBe(13000);
     expect(config.reserveBufferMs).toBe(1000);
+  });
+
+  it('defaults to 14,000ms on Vercel when AI_REQUEST_DEADLINE_MS is unset', () => {
+    process.env.VERCEL = '1';
+    delete process.env.AI_REQUEST_DEADLINE_MS;
+
+    const config = getAiConfig();
+    expect(config.deadlineMs).toBe(14000);
+    expect(config.singleAttemptMaxMs).toBe(13000);
+    expect(config.reserveBufferMs).toBe(1000);
+  });
+
+  it('disables automatic generation retries in production (maxAttempts: 1)', () => {
+    process.env.VERCEL = '1';
+    delete process.env.AI_MAX_ATTEMPTS;
+
+    const config = getAiConfig();
+    expect(config.maxAttempts).toBe(1);
+  });
+
+  it('honors explicit AI_MAX_ATTEMPTS override when provided', () => {
+    process.env.VERCEL = '1';
+    process.env.AI_MAX_ATTEMPTS = '2';
+
+    const config = getAiConfig();
+    expect(config.maxAttempts).toBe(2);
   });
 });

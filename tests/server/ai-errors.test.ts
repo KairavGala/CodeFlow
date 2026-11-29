@@ -173,4 +173,61 @@ describe('AI Error Classification Module', () => {
     expect(err.isRetryable).toBe(true);
     expect(err.userMessage).toContain('15s');
   });
+
+  it('classifies HTTP 504 and Gateway Timeout as non-retryable AI_TIMEOUT', () => {
+    const err = classifyProviderError({ status: 504, message: 'Gateway Timeout' });
+    expect(err.code).toBe('AI_TIMEOUT');
+    expect(err.statusCode).toBe(504);
+    expect(err.isRetryable).toBe(false);
+  });
+
+  it('classifies 504 with unavailable in message as AI_TIMEOUT rather than AI_UPSTREAM_UNAVAILABLE', () => {
+    const err = classifyProviderError({
+      status: 504,
+      message: 'The upstream server is temporarily unavailable or timed out.'
+    });
+    expect(err.code).toBe('AI_TIMEOUT');
+    expect(err.statusCode).toBe(504);
+    expect(err.isRetryable).toBe(false);
+  });
+
+  it('classifies DEADLINE_EXCEEDED status in error objects as AI_TIMEOUT', () => {
+    const err = classifyProviderError({
+      error: {
+        code: 504,
+        status: 'DEADLINE_EXCEEDED',
+        message: 'Deadline exceeded while waiting for model response.'
+      }
+    });
+    expect(err.code).toBe('AI_TIMEOUT');
+    expect(err.statusCode).toBe(504);
+    expect(err.isRetryable).toBe(false);
+  });
+
+  it('classifies Google SDK APIUserAbortError and APIConnectionTimeoutError as AI_TIMEOUT', () => {
+    const userAbort = new Error('The user aborted a request.');
+    userAbort.name = 'APIUserAbortError';
+    const err1 = classifyProviderError(userAbort);
+    expect(err1.code).toBe('AI_TIMEOUT');
+    expect(err1.statusCode).toBe(504);
+
+    const connTimeout = new Error('Request timed out.');
+    connTimeout.name = 'APIConnectionTimeoutError';
+    const err2 = classifyProviderError(connTimeout);
+    expect(err2.code).toBe('AI_TIMEOUT');
+    expect(err2.statusCode).toBe(504);
+  });
+
+  it('never labels a 502 Bad Gateway as a confirmed Google 503', () => {
+    const err = classifyProviderError({ status: 502, message: 'Bad Gateway from edge' });
+    expect(err.code).toBe('AI_BAD_GATEWAY');
+    expect(err.statusCode).toBe(502);
+    expect(err.code).not.toBe('AI_UPSTREAM_UNAVAILABLE');
+  });
+
+  it('never labels generic network errors as confirmed Google 503', () => {
+    const err = classifyProviderError(new Error('fetch failed: connect ECONNREFUSED 127.0.0.1:443'));
+    expect(err.code).toBe('AI_NETWORK_ERROR');
+    expect(err.code).not.toBe('AI_UPSTREAM_UNAVAILABLE');
+  });
 });
