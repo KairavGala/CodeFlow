@@ -83,8 +83,10 @@ export interface VisualFunctionFrame {
   frameId: string;
   functionName: string;
   callSiteLine?: number;
+  stepIndex?: number;
   depth: number;
   parameters: Record<string, any>;
+  argumentsList?: any[];
   localVariables: Record<string, any>;
   returnValue?: any;
   isReturning: boolean;
@@ -96,7 +98,7 @@ export interface VisualRecursionNode {
   parentId: string | null;
   functionName: string;
   depth: number;
-  args: Record<string, any>;
+  args: any[] | Record<string, any>;
   returnValue?: any;
   status: 'active' | 'returning' | 'completed';
   stepIndex: number;
@@ -140,6 +142,7 @@ export interface VisualExecutionMapNode {
   id: string;
   line: number;
   label: string;
+  codeSnippet?: string;
   category: 'control' | 'variable' | 'function' | 'loop' | 'output' | 'error';
   state: NodeExecutionState;
   executionCount: number;
@@ -192,6 +195,7 @@ export interface VisualState {
 
   // 3. Loop & Iterations
   loop: VisualLoop | null;
+  loops?: VisualLoop[];
 
   // 4. Function Activation & Recursion
   activeFunction: VisualFunctionFrame | null;

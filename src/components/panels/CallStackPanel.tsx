@@ -10,26 +10,32 @@ import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { Layers2, MapPin, Terminal } from 'lucide-react';
 
 export interface CallStackPanelProps {
+  hideHeader?: boolean;
   callStackOverride?: NonNullable<ReturnType<typeof useWorkspaceStore.getState>['currentSnapshot']>['callStack'];
 }
 
-export const CallStackPanel: React.FC<CallStackPanelProps> = ({ callStackOverride }) => {
+export const CallStackPanel: React.FC<CallStackPanelProps> = ({
+  hideHeader = false,
+  callStackOverride
+}) => {
   const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const callStack = callStackOverride ?? currentSnapshot?.callStack ?? [];
 
   return (
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
-      <div className="panel-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers2 size={14} strokeWidth={1.5} color="var(--accent-purple)" />
-          <span style={{ color: 'var(--text-primary)' }}>Call stack</span>
+      {!hideHeader && (
+        <div className="panel-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers2 size={14} strokeWidth={1.5} color="var(--accent-purple)" />
+            <span style={{ color: 'var(--text-primary)' }}>Call stack</span>
+          </div>
+          <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+            {callStack.length === 0
+              ? 'Global frame'
+              : `${callStack.length} ${callStack.length === 1 ? 'frame' : 'frames'} (depth ${callStack.length})`}
+          </span>
         </div>
-        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-          {callStack.length === 0
-            ? 'Global frame'
-            : `${callStack.length} ${callStack.length === 1 ? 'frame' : 'frames'} (depth ${callStack.length})`}
-        </span>
-      </div>
+      )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {callStack.length === 0 ? (

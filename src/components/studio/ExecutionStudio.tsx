@@ -152,7 +152,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
         }}
       >
         {/* Left: Studio Label + Lens Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, overflowX: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingRight: '10px', borderRight: '1px solid var(--border-subtle)', flexShrink: 0 }}>
             <Activity size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
             <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
@@ -163,7 +163,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
           <div
             role="tablist"
             aria-label="Execution Studio lenses"
-            style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 1 }}
+            style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', flexShrink: 1 }}
           >
             {LENSES.map((lens) => {
               const isActive = activeLens === lens.id;
@@ -371,6 +371,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
         {activeLens === 'loops' && (
           <LoopVisualiser
             loop={visualState.loop}
+            loops={visualState.loops}
             onJumpToStep={jumpToStep}
           />
         )}

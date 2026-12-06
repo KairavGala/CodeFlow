@@ -1,20 +1,38 @@
 /**
- * CodeFlow — Variables & Lexical Scopes Panel
+ * CodeFlow — Variables & Lexical Scopes Panel (F19, F20, F21)
  *
- * Renders the active scope chain (block, function, closure, global) and all
- * variable bindings, Temporal Dead Zone (TDZ) states, and reference pointers.
+ * Renders the active scope chain with lexical parent context, filters
+ * synthetic built-in `undefined`, groups runtime built-ins separately,
+ * explains Temporal Dead Zone states, and cross-highlights heap pointers.
  */
 
 import React, { useState } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { Layers, ChevronDown, ChevronRight, Box, AlertCircle } from 'lucide-react';
-import { BindingSnapshot } from '../../engine/types/snapshot.js';
+import { BindingSnapshot, ExecutionSnapshot } from '../../engine/types/snapshot.js';
 
-export const ScopePanel: React.FC = () => {
-  const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
+export interface ScopePanelProps {
+  hideHeader?: boolean;
+  snapshotOverride?: ExecutionSnapshot | null;
+  selectedHeapIdOverride?: string | null;
+}
+
+const BUILTIN_GLOBAL_NAMES = new Set(['undefined', 'console']);
+
+export const ScopePanel: React.FC<ScopePanelProps> = ({
+  hideHeader = false,
+  snapshotOverride,
+  selectedHeapIdOverride
+}) => {
+  const storeSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const currentEvent = useWorkspaceStore((s) => s.currentEvent);
+  const storeSelectedHeapId = useWorkspaceStore((s) => s.selectedHeapId);
   const setSelectedHeapId = useWorkspaceStore((s) => s.setSelectedHeapId);
   const setActiveTabRight = useWorkspaceStore((s) => s.setActiveTabRight);
+
+  const currentSnapshot = snapshotOverride !== undefined ? snapshotOverride : storeSnapshot;
+  const selectedHeapId =
+    selectedHeapIdOverride !== undefined ? selectedHeapIdOverride : storeSelectedHeapId;
 
   const [collapsedScopes, setCollapsedScopes] = useState<Record<string, boolean>>({});
 
@@ -31,15 +49,17 @@ export const ScopePanel: React.FC = () => {
 
   return (
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
-      <div className="panel-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
-          <span style={{ color: 'var(--text-primary)' }}>Variables & scopes</span>
+      {!hideHeader && (
+        <div className="panel-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
+            <span style={{ color: 'var(--text-primary)' }}>Variables & scopes</span>
+          </div>
+          <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+            {envList.length} {envList.length === 1 ? 'scope' : 'scopes'}
+          </span>
         </div>
-        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-          {envList.length} {envList.length === 1 ? 'scope' : 'scopes'}
-        </span>
-      </div>
+      )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {envList.length === 0 ? (
@@ -63,7 +83,15 @@ export const ScopePanel: React.FC = () => {
           envList.map((env) => {
             const isCollapsed = collapsedScopes[env.id];
             const isActive = env.id === activeEnvId;
-            const bindingsEntries = Object.entries(env.bindings);
+            const parentEnv = env.parentId ? environments[env.parentId] : null;
+
+            const allEntries = Object.entries(env.bindings);
+            const userBindings = allEntries.filter(([name]) =>
+              env.type === 'global' ? !BUILTIN_GLOBAL_NAMES.has(name) : true
+            );
+            const builtinBindings = allEntries.filter(
+              ([name]) => env.type === 'global' && name === 'console'
+            );
 
             return (
               <div
@@ -88,11 +116,12 @@ export const ScopePanel: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '8px',
                     cursor: 'pointer',
                     textAlign: 'left'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flexWrap: 'wrap' }}>
                     {isCollapsed ? (
                       <ChevronRight size={14} strokeWidth={1.5} color="var(--text-muted)" />
                     ) : (
@@ -111,25 +140,42 @@ export const ScopePanel: React.FC = () => {
                     <span className={`badge badge-${getScopeBadge(env.type)}`}>
                       {formatScopeType(env.type)}
                     </span>
+                    {parentEnv && (
+                      <span
+                        title={`Lexical parent scope: ${parentEnv.name}`}
+                        style={{
+                          fontSize: '11px',
+                          color: 'var(--text-muted)',
+                          fontFamily: 'var(--font-mono)'
+                        }}
+                      >
+                        ← {parentEnv.name}
+                      </span>
+                    )}
                   </div>
 
-                  <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                    {bindingsEntries.length} {bindingsEntries.length === 1 ? 'binding' : 'bindings'}
+                  <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                    {userBindings.length} {userBindings.length === 1 ? 'var' : 'vars'}
                   </span>
                 </button>
 
-                {/* Scope Bindings */}
+                {/* User Bindings */}
                 {!isCollapsed && (
                   <div style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {bindingsEntries.length === 0 ? (
+                    {userBindings.length === 0 ? (
                       <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>
-                        No local bindings in this scope
+                        No user variables declared in this scope
                       </span>
                     ) : (
-                      bindingsEntries.map(([name, binding]) => {
+                      userBindings.map(([name, binding]) => {
                         const isChanged =
                           currentEvent?.variable === name &&
                           ['variable_init', 'variable_reassign', 'variable_declare'].includes(currentEvent.type);
+                        const pointedHeapId =
+                          binding.value && typeof binding.value === 'object' && binding.value.__ref
+                            ? String(binding.value.__ref)
+                            : null;
+                        const isHeapHighlighted = Boolean(selectedHeapId && pointedHeapId === selectedHeapId);
 
                         return (
                           <div
@@ -139,19 +185,23 @@ export const ScopePanel: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
+                              gap: '8px',
                               padding: '5px 8px',
                               borderRadius: '6px',
-                              backgroundColor: 'var(--bg-panel)',
-                              border: '1px solid var(--border-subtle)'
+                              backgroundColor: isHeapHighlighted ? 'rgba(229, 169, 59, 0.1)' : 'var(--bg-panel)',
+                              border: `1px solid ${
+                                isHeapHighlighted ? 'rgba(229, 169, 59, 0.5)' : 'var(--border-subtle)'
+                              }`
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                               <span
                                 style={{
                                   fontSize: '11px',
                                   color: 'var(--text-muted)',
                                   fontFamily: 'var(--font-mono)',
-                                  width: '36px'
+                                  width: '36px',
+                                  flexShrink: 0
                                 }}
                               >
                                 {binding.kind}
@@ -160,18 +210,79 @@ export const ScopePanel: React.FC = () => {
                                 style={{
                                   fontSize: '12px',
                                   fontWeight: 500,
-                                  color: 'var(--text-primary)',
-                                  fontFamily: 'var(--font-mono)'
+                                  color: isHeapHighlighted ? '#f3c669' : 'var(--text-primary)',
+                                  fontFamily: 'var(--font-mono)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap'
                                 }}
                               >
                                 {name}
                               </span>
                             </div>
 
-                            <div>{renderBindingValue(binding, setSelectedHeapId, setActiveTabRight)}</div>
+                            <div>
+                              {renderBindingValue(
+                                binding,
+                                selectedHeapId,
+                                setSelectedHeapId,
+                                setActiveTabRight
+                              )}
+                            </div>
                           </div>
                         );
                       })
+                    )}
+
+                    {/* Built-in globals grouped separately without `undefined` noise */}
+                    {builtinBindings.length > 0 && (
+                      <details
+                        className="cf-details"
+                        style={{
+                          marginTop: '4px',
+                          backgroundColor: 'var(--bg-panel)',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: '6px',
+                          padding: '4px 8px'
+                        }}
+                      >
+                        <summary
+                          className="cf-details-summary"
+                          style={{
+                            fontSize: '11px',
+                            color: 'var(--text-muted)',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            listStyle: 'none'
+                          }}
+                        >
+                          <span>Built-in globals ({builtinBindings.length})</span>
+                        </summary>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px' }}>
+                          {builtinBindings.map(([name, binding]) => (
+                            <div
+                              key={`builtin-${name}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                fontSize: '11.5px',
+                                fontFamily: 'var(--font-mono)'
+                              }}
+                            >
+                              <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
+                              {renderBindingValue(
+                                binding,
+                                selectedHeapId,
+                                setSelectedHeapId,
+                                setActiveTabRight
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
                     )}
                   </div>
                 )}
@@ -186,12 +297,16 @@ export const ScopePanel: React.FC = () => {
 
 function renderBindingValue(
   binding: BindingSnapshot,
+  selectedHeapId: string | null,
   setSelectedHeapId: (id: string | null) => void,
   setActiveTabRight: (tab: 'scopes' | 'stack' | 'heap') => void
 ): React.ReactNode {
   if (binding.state === 'uninitialized') {
     return (
-      <span className="badge badge-rose">
+      <span
+        className="badge badge-rose"
+        title="Temporal Dead Zone (TDZ): declared with let/const and cannot be read before initialization executes."
+      >
         TDZ / Uninitialized
       </span>
     );
@@ -216,16 +331,22 @@ function renderBindingValue(
   }
 
   if (val && typeof val === 'object' && val.__ref) {
+    const isHighlighted = selectedHeapId === val.__ref;
     return (
       <button
         type="button"
+        aria-pressed={isHighlighted}
         onClick={() => {
           setSelectedHeapId(val.__ref);
           setActiveTabRight('heap');
         }}
-        title={`Inspect heap entity @${val.__ref}`}
+        title={`Jump to heap object @${val.__ref}`}
         className="badge badge-amber cf-btn"
-        style={{ cursor: 'pointer' }}
+        style={{
+          cursor: 'pointer',
+          outline: isHighlighted ? '1px solid #f3c669' : 'none',
+          backgroundColor: isHighlighted ? 'rgba(229, 169, 59, 0.24)' : undefined
+        }}
       >
         <Box size={11} strokeWidth={1.5} />
         <span>@{val.__ref}</span>

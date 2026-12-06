@@ -8,7 +8,7 @@
 import React from 'react';
 import { VisualFunctionFrame, VisualRecursionNode } from '../../visualisation/types.js';
 import { formatRuntimeValue } from '../../utils/formatTelemetry.js';
-import { Layers, ArrowUp, CornerDownLeft, GitPullRequest, GitMerge } from 'lucide-react';
+import { Layers, ArrowUp, CornerDownLeft, GitPullRequest, GitMerge, MousePointerClick } from 'lucide-react';
 
 interface FunctionVisualiserProps {
   callStack: VisualFunctionFrame[];
@@ -92,31 +92,58 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
         )}
       </div>
 
-      {/* 2. Call Stack Frames (active top-first, consistent with CallStackPanel F2) */}
+      {/* 2. Call Stack Frames (active top-first, interactive click-to-jump F2, F17) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-          Active call frames (top first)
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+            Active call frames (top first)
+          </span>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+            Select a frame to jump to its call step
+          </span>
         </div>
 
         {[...callStack].reverse().map((frame, index, reversedFrames) => {
-          const isTop = index === 0;
+          const isTop = frame.isCurrent || index === 0;
           const localsCount = Object.keys(frame.localVariables).length;
+          const hasArgsList = Array.isArray(frame.argumentsList);
+          const argsDisplay = hasArgsList
+            ? frame.argumentsList!.map((a) => formatRuntimeValue(a)).join(', ')
+            : null;
+          const canJump = frame.stepIndex !== undefined && Boolean(onJumpToStep);
 
           return (
             <React.Fragment key={frame.frameId}>
-              <div
+              <button
+                type="button"
+                onClick={() => {
+                  if (frame.stepIndex !== undefined) {
+                    onJumpToStep?.(frame.stepIndex);
+                  }
+                }}
+                disabled={!canJump}
+                aria-current={isTop ? 'step' : undefined}
+                title={
+                  canJump
+                    ? `Jump to ${frame.functionName}() invocation at Step ${frame.stepIndex! + 1}`
+                    : `${frame.functionName}() stack frame (call step unavailable)`
+                }
+                className="cf-btn"
                 style={{
+                  width: '100%',
+                  textAlign: 'left',
                   backgroundColor: isTop ? 'rgba(167, 139, 250, 0.08)' : 'var(--bg-canvas)',
                   border: `1px solid ${isTop ? 'rgba(167, 139, 250, 0.45)' : 'var(--border-subtle)'}`,
                   borderRadius: '10px',
                   padding: '10px 12px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '8px'
+                  gap: '8px',
+                  cursor: canJump ? 'pointer' : 'default'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flexWrap: 'wrap' }}>
                     <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                       #{frame.depth + 1}
                     </span>
@@ -125,20 +152,35 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
                         fontFamily: 'var(--font-mono)',
                         fontSize: '13px',
                         fontWeight: 500,
-                        color: isTop ? '#d8b4fe' : 'var(--text-primary)'
+                        color: isTop ? '#d8b4fe' : 'var(--text-secondary)'
                       }}
                     >
-                      {frame.functionName}()
+                      {frame.functionName}({argsDisplay !== null ? argsDisplay : ''})
                     </span>
-                    {isTop && <span className="badge badge-purple">Active</span>}
+                    {isTop ? (
+                      <span className="badge badge-purple">Active</span>
+                    ) : (
+                      <span className="badge badge-neutral">Waiting caller</span>
+                    )}
                   </div>
 
-                  {frame.callSiteLine && (
-                    <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                      L{frame.callSiteLine}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    {frame.callSiteLine && (
+                      <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        Called L{frame.callSiteLine}
+                      </span>
+                    )}
+                    {canJump && (
+                      <MousePointerClick size={12} strokeWidth={1.5} color="var(--text-muted)" aria-hidden="true" />
+                    )}
+                  </div>
                 </div>
+
+                {hasArgsList && frame.argumentsList!.length > 0 && (
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+                    Args: ({argsDisplay})
+                  </div>
+                )}
 
                 {localsCount > 0 && (
                   <div
@@ -190,7 +232,7 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
                     <span>Returning {formatRuntimeValue(frame.returnValue)}</span>
                   </div>
                 )}
-              </div>
+              </button>
 
               {index < reversedFrames.length - 1 && (
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
@@ -213,11 +255,20 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
               marginBottom: '8px',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap'
             }}
           >
-            <GitMerge size={13} strokeWidth={1.5} />
-            <span>Recursion call tree</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <GitMerge size={13} strokeWidth={1.5} />
+              <span className="tabular-nums">Recursion call tree ({recursionTree.length})</span>
+            </span>
+            {recursionTree.length > 5 && (
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 400 }}>
+                Scrollable tree (visual indent capped at depth 6)
+              </span>
+            )}
           </div>
 
           <div
@@ -228,14 +279,23 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
               padding: '10px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '6px'
+              gap: '6px',
+              maxHeight: '220px',
+              overflowY: 'auto',
+              overflowX: 'auto'
             }}
           >
             {recursionTree.map((node) => {
               const isActive = node.status === 'active';
+              const hasArgs = Array.isArray(node.args)
+                ? node.args.length > 0
+                : Boolean(node.args && Object.keys(node.args).length > 0);
               const formattedArgs = Array.isArray(node.args)
                 ? node.args.map((a) => formatRuntimeValue(a)).join(', ')
-                : Object.values(node.args || {}).map((a) => formatRuntimeValue(a)).join(', ');
+                : hasArgs
+                ? Object.values(node.args || {}).map((a) => formatRuntimeValue(a)).join(', ')
+                : '';
+              const clampedIndentPx = Math.min(node.depth, 6) * 14;
 
               return (
                 <button
@@ -248,8 +308,10 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '8px',
                     padding: '6px 10px',
-                    marginLeft: `${node.depth * 16}px`,
+                    marginLeft: `${clampedIndentPx}px`,
+                    minWidth: 0,
                     backgroundColor: isActive ? 'rgba(167, 139, 250, 0.14)' : 'var(--bg-panel)',
                     border: `1px solid ${isActive ? 'rgba(167, 139, 250, 0.5)' : 'var(--border-subtle)'}`,
                     borderRadius: '6px',

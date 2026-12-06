@@ -5,18 +5,33 @@
  * condition evaluation, body repetition, variable update, and termination.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { VisualLoop } from '../../visualisation/types.js';
 import { formatRuntimeValue } from '../../utils/formatTelemetry.js';
 import { Repeat, ArrowRight, Play, RotateCw } from 'lucide-react';
 
 interface LoopVisualiserProps {
   loop: VisualLoop | null;
+  loops?: VisualLoop[];
   onJumpToStep?: (step: number) => void;
 }
 
-export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToStep }) => {
-  if (!loop) {
+export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, loops = [], onJumpToStep }) => {
+  const [pinnedLine, setPinnedLine] = useState<number | null>(null);
+
+  // When active loop changes during playback, clear manual pin unless user chose another existing loop
+  useEffect(() => {
+    setPinnedLine(null);
+  }, [loop?.line]);
+
+  const availableLoops = loops.length > 0 ? loops : loop ? [loop] : [];
+  const displayedLoop =
+    (pinnedLine !== null ? availableLoops.find((l) => l.line === pinnedLine) : undefined) ??
+    loop ??
+    availableLoops[0] ??
+    null;
+
+  if (!displayedLoop) {
     return (
       <div
         style={{
@@ -47,7 +62,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
     { key: 'update', label: '4. Update' }
   ];
 
-  const loopTitle = loop.loopType === 'while' ? 'While loop' : 'For loop';
+  const loopTitle = displayedLoop.loopType === 'while' ? 'While loop' : 'For loop';
 
   return (
     <div
@@ -60,6 +75,45 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
         overflowY: 'auto'
       }}
     >
+      {/* Multi-loop Switcher when 2+ independent loops ran (F18) */}
+      {availableLoops.length > 1 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
+            Detected loops ({availableLoops.length}):
+          </span>
+          {availableLoops.map((item) => {
+            const isSelected = item.line === displayedLoop.line;
+            const isActiveNow = loop?.line === item.line && !item.isTerminated;
+            return (
+              <button
+                type="button"
+                key={`loop-line-${item.line}`}
+                onClick={() => setPinnedLine(item.line)}
+                aria-pressed={isSelected}
+                className="cf-btn"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '3px 8px',
+                  borderRadius: '6px',
+                  backgroundColor: isSelected ? 'rgba(229, 169, 59, 0.14)' : 'var(--bg-canvas)',
+                  border: `1px solid ${isSelected ? 'rgba(229, 169, 59, 0.45)' : 'var(--border-subtle)'}`,
+                  color: isSelected ? '#f3c669' : 'var(--text-secondary)',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-mono)',
+                  cursor: 'pointer'
+                }}
+              >
+                <span>{item.loopType === 'while' ? 'While' : 'For'} L{item.line}</span>
+                <span>({item.totalIterationsSoFar}x)</span>
+                {isActiveNow && <span style={{ color: 'var(--accent-emerald)' }}>●</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* 1. Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -82,13 +136,13 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
               {loopTitle}
             </div>
             <div className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              L{loop.line} · {loop.totalIterationsSoFar} {loop.totalIterationsSoFar === 1 ? 'iteration' : 'iterations'} completed
+              L{displayedLoop.line} · {displayedLoop.totalIterationsSoFar} {displayedLoop.totalIterationsSoFar === 1 ? 'iteration' : 'iterations'} completed
             </div>
           </div>
         </div>
 
-        <span className={`badge ${loop.isTerminated ? 'badge-neutral' : 'badge-amber'}`}>
-          {loop.isTerminated ? 'Terminated' : `Iteration ${loop.currentIteration}`}
+        <span className={`badge ${displayedLoop.isTerminated ? 'badge-neutral' : 'badge-amber'}`}>
+          {displayedLoop.isTerminated ? 'Terminated' : `Iteration ${displayedLoop.currentIteration}`}
         </span>
       </div>
 
@@ -110,7 +164,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           {STAGES.map((s, idx) => {
-            const isCurrentStage = loop.stage === s.key;
+            const isCurrentStage = displayedLoop.stage === s.key;
             return (
               <React.Fragment key={s.key}>
                 <div
@@ -138,7 +192,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
       </div>
 
       {/* 3. Loop Variable & Condition */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
         <div
           style={{
             backgroundColor: 'var(--bg-canvas)',
@@ -151,14 +205,14 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
           }}
         >
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Loop variable</div>
-          {loop.indexVariable ? (
+          {displayedLoop.indexVariable ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--accent-cyan)', fontWeight: 500 }}>
-                {loop.indexVariable.name}
+                {displayedLoop.indexVariable.name}
               </span>
               <span style={{ color: 'var(--text-muted)' }}>=</span>
               <span className="badge badge-cyan" style={{ fontSize: '12px' }}>
-                {loop.indexVariable.value !== undefined ? formatRuntimeValue(loop.indexVariable.value) : 'undefined'}
+                {displayedLoop.indexVariable.value !== undefined ? formatRuntimeValue(displayedLoop.indexVariable.value) : 'undefined'}
               </span>
             </div>
           ) : (
@@ -182,7 +236,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Condition</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12.5px', color: 'var(--text-primary)' }}>
-              {loop.conditionText || 'condition'}
+              {displayedLoop.conditionText || 'condition'}
             </span>
             <ArrowRight size={12} strokeWidth={1.5} color="var(--text-muted)" />
             <span
@@ -190,17 +244,17 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
                 fontSize: '12px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 500,
-                color: loop.conditionResult ? 'var(--accent-emerald)' : 'var(--accent-rose)'
+                color: displayedLoop.conditionResult ? 'var(--accent-emerald)' : 'var(--accent-rose)'
               }}
             >
-              {String(loop.conditionResult ?? true)}
+              {String(displayedLoop.conditionResult ?? true)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 4. Iteration History */}
-      {loop.iterationHistory.length > 0 && (
+      {/* 4. Iteration History (scoped to displayedLoop.line with scroll affordance) */}
+      {displayedLoop.iterationHistory.length > 0 && (
         <div>
           <div
             style={{
@@ -210,22 +264,44 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
               marginBottom: '8px',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap'
             }}
           >
-            <RotateCw size={13} strokeWidth={1.5} />
-            <span>Recorded iterations</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <RotateCw size={13} strokeWidth={1.5} />
+              <span className="tabular-nums">
+                Recorded iterations for L{displayedLoop.line} ({displayedLoop.iterationHistory.length})
+              </span>
+            </span>
+            {displayedLoop.iterationHistory.length > 6 && (
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                Scroll list to inspect all cycles
+              </span>
+            )}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {loop.iterationHistory.map((iter) => {
-              const isCurrentIter = iter.iteration === loop.currentIteration;
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '6px',
+              maxHeight: '132px',
+              overflowY: 'auto',
+              paddingRight: '4px'
+            }}
+          >
+            {displayedLoop.iterationHistory.map((iter, idx) => {
+              const isCurrentIter =
+                iter.iteration === displayedLoop.currentIteration &&
+                idx === displayedLoop.iterationHistory.length - 1;
               return (
                 <button
                   type="button"
-                  key={`iter-${iter.iteration}`}
+                  key={`iter-${iter.line}-${iter.stepIndex}-${idx}`}
                   onClick={() => onJumpToStep?.(iter.stepIndex)}
-                  title={`Jump to iteration ${iter.iteration} (Step ${iter.stepIndex + 1})`}
+                  title={`Jump to L${iter.line} iteration ${iter.iteration} (Step ${iter.stepIndex + 1})`}
                   className="cf-btn tabular-nums"
                   style={{
                     display: 'flex',

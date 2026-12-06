@@ -32,7 +32,8 @@ export const AIAssistantPanel: React.FC = () => {
 
   const [inputVal, setInputVal] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [cloudStatus, setCloudStatus] = useState<'unknown' | 'ready' | 'unconfigured'>('unknown');
+  const [cloudStatus, setCloudStatus] = useState<'unknown' | 'ready' | 'unconfigured' | 'unreachable'>('unknown');
+  const [cloudModel, setCloudModel] = useState<string | null>(null);
   const isOnboardingOpen = useOnboardingStore((s) => s.isOnboardingOpen);
   const isShortcutsOpen = useOnboardingStore((s) => s.isShortcutsOpen);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -44,11 +45,15 @@ export const AIAssistantPanel: React.FC = () => {
     fetch('/api/ai/health')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (cancelled || !data || typeof data.configured !== 'boolean') return;
+        if (cancelled || !data || typeof data.configured !== 'boolean') {
+          if (!cancelled) setCloudStatus('unreachable');
+          return;
+        }
+        setCloudModel(typeof data.model === 'string' ? data.model : null);
         setCloudStatus(data.configured ? 'ready' : 'unconfigured');
       })
       .catch(() => {
-        if (!cancelled) setCloudStatus('unconfigured');
+        if (!cancelled) setCloudStatus('unreachable');
       });
     return () => {
       cancelled = true;
@@ -314,17 +319,33 @@ export const AIAssistantPanel: React.FC = () => {
           onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
         />
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
           <span
+            title={
+              cloudStatus === 'ready'
+                ? `Cloud query ready via ${cloudModel || 'Gemini'}; Local quick explanations work offline.`
+                : cloudStatus === 'unconfigured'
+                ? 'GEMINI_API_KEY is not configured on the server. Local explanations continue offline.'
+                : cloudStatus === 'unreachable'
+                ? 'Health check unreachable; local tutor remains active.'
+                : 'Offline-first local execution tutor'
+            }
             style={{
               fontSize: '11px',
-              color: cloudStatus === 'ready' ? 'var(--text-secondary)' : 'var(--text-muted)'
+              color:
+                cloudStatus === 'ready'
+                  ? 'var(--text-secondary)'
+                  : cloudStatus === 'unconfigured'
+                  ? '#f3c669'
+                  : 'var(--text-muted)'
             }}
           >
             {cloudStatus === 'ready'
-              ? 'Local instant · Gemini ready'
+              ? `Local ready · ${cloudModel || 'Gemini'} ready`
               : cloudStatus === 'unconfigured'
-              ? 'Local ready · Cloud key not set'
+              ? 'Local ready · Cloud key missing'
+              : cloudStatus === 'unreachable'
+              ? 'Local ready · Cloud offline'
               : 'Offline-first local tutor'}
           </span>
 

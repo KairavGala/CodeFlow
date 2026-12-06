@@ -1,12 +1,11 @@
 /**
- * CodeFlow — Dedicated Full-Size Inspect View
+ * CodeFlow — Dedicated Full-Size Inspect View (F21)
  *
- * Spacious, full-height runtime state inspection workspace.
- * Provides generous room for Lexical Scopes & Variables,
- * Call Stack activation frames, and Heap Memory allocations.
+ * Spacious, full-height runtime state inspection workspace supporting both
+ * 3-column simultaneous inspection and single-tab focus without duplicate headers.
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { ScopePanel } from './ScopePanel.js';
 import { CallStackPanel } from './CallStackPanel.js';
@@ -19,14 +18,26 @@ export const InspectView: React.FC = () => {
   const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
 
   const [layoutMode, setLayoutMode] = useState<'columns' | 'tabs'>('columns');
+  const scopesColRef = useRef<HTMLDivElement>(null);
+  const stackColRef = useRef<HTMLDivElement>(null);
+  const heapColRef = useRef<HTMLDivElement>(null);
 
   const scopeCount = Object.keys(currentSnapshot?.environments || {}).length;
   const stackCount = currentSnapshot?.callStack?.length || 0;
   const heapCount = Object.keys(currentSnapshot?.heap || {}).length;
 
+  const handleSelectColumnOrTab = (tab: 'scopes' | 'stack' | 'heap') => {
+    setActiveTab(tab);
+    if (layoutMode === 'columns') {
+      const targetRef =
+        tab === 'scopes' ? scopesColRef.current : tab === 'stack' ? stackColRef.current : heapColRef.current;
+      targetRef?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  };
+
   return (
     <div className="panel-container" style={{ height: '100%', width: '100%' }}>
-      {/* Inspector Top Bar */}
+      {/* Unified Inspector Top Bar */}
       <div
         className="inspect-toolbar"
         style={{
@@ -41,7 +52,7 @@ export const InspectView: React.FC = () => {
           flexWrap: 'wrap'
         }}
       >
-        {/* Tab Buttons */}
+        {/* Tab / Column Navigation Buttons */}
         <div
           role="tablist"
           aria-label="Inspect runtime panels"
@@ -50,18 +61,16 @@ export const InspectView: React.FC = () => {
           <button
             type="button"
             role="tab"
-            aria-selected={layoutMode === 'tabs' && activeTab === 'scopes'}
-            onClick={() => {
-              setActiveTab('scopes');
-              setLayoutMode('tabs');
-            }}
+            aria-selected={activeTab === 'scopes'}
+            onClick={() => handleSelectColumnOrTab('scopes')}
+            title={layoutMode === 'columns' ? 'Focus Variables & Scopes column' : 'Show Scopes & Variables'}
             className="cf-btn"
-            style={tabBtnStyle(layoutMode === 'tabs' && activeTab === 'scopes')}
+            style={tabBtnStyle(activeTab === 'scopes')}
           >
             <Layers
               size={14}
               strokeWidth={1.5}
-              color={layoutMode === 'tabs' && activeTab === 'scopes' ? 'var(--accent-cyan)' : 'var(--text-muted)'}
+              color={activeTab === 'scopes' ? 'var(--accent-cyan)' : 'var(--text-muted)'}
             />
             <span>Scopes & variables</span>
             <span className="tabular-nums" style={countTextStyle()}>
@@ -72,18 +81,16 @@ export const InspectView: React.FC = () => {
           <button
             type="button"
             role="tab"
-            aria-selected={layoutMode === 'tabs' && activeTab === 'stack'}
-            onClick={() => {
-              setActiveTab('stack');
-              setLayoutMode('tabs');
-            }}
+            aria-selected={activeTab === 'stack'}
+            onClick={() => handleSelectColumnOrTab('stack')}
+            title={layoutMode === 'columns' ? 'Focus Call Stack column' : 'Show Call Stack'}
             className="cf-btn"
-            style={tabBtnStyle(layoutMode === 'tabs' && activeTab === 'stack')}
+            style={tabBtnStyle(activeTab === 'stack')}
           >
             <Layers2
               size={14}
               strokeWidth={1.5}
-              color={layoutMode === 'tabs' && activeTab === 'stack' ? 'var(--accent-purple)' : 'var(--text-muted)'}
+              color={activeTab === 'stack' ? 'var(--accent-purple)' : 'var(--text-muted)'}
             />
             <span>Call stack</span>
             <span className="tabular-nums" style={countTextStyle()}>
@@ -94,18 +101,16 @@ export const InspectView: React.FC = () => {
           <button
             type="button"
             role="tab"
-            aria-selected={layoutMode === 'tabs' && activeTab === 'heap'}
-            onClick={() => {
-              setActiveTab('heap');
-              setLayoutMode('tabs');
-            }}
+            aria-selected={activeTab === 'heap'}
+            onClick={() => handleSelectColumnOrTab('heap')}
+            title={layoutMode === 'columns' ? 'Focus Heap Memory column' : 'Show Heap Memory'}
             className="cf-btn"
-            style={tabBtnStyle(layoutMode === 'tabs' && activeTab === 'heap')}
+            style={tabBtnStyle(activeTab === 'heap')}
           >
             <Database
               size={14}
               strokeWidth={1.5}
-              color={layoutMode === 'tabs' && activeTab === 'heap' ? 'var(--accent-amber)' : 'var(--text-muted)'}
+              color={activeTab === 'heap' ? 'var(--accent-amber)' : 'var(--text-muted)'}
             />
             <span>Heap memory</span>
             <span className="tabular-nums" style={countTextStyle()}>
@@ -119,7 +124,7 @@ export const InspectView: React.FC = () => {
           type="button"
           aria-pressed={layoutMode === 'columns'}
           onClick={() => setLayoutMode(layoutMode === 'columns' ? 'tabs' : 'columns')}
-          title={layoutMode === 'columns' ? 'Switch to single tab view' : 'Switch to 3-column view'}
+          title={layoutMode === 'columns' ? 'Switch to single focused tab' : 'Switch to 3-column view'}
           className="cf-btn"
           style={{
             display: 'flex',
@@ -139,7 +144,7 @@ export const InspectView: React.FC = () => {
           }}
         >
           <Columns size={13} strokeWidth={1.5} />
-          <span>{layoutMode === 'columns' ? 'Multi-column' : 'Single tab'}</span>
+          <span>{layoutMode === 'columns' ? '3 columns' : 'Single tab'}</span>
         </button>
       </div>
 
@@ -157,21 +162,48 @@ export const InspectView: React.FC = () => {
               overflow: 'hidden'
             }}
           >
-            <div style={{ flex: '1 1 38%', minWidth: 0, height: '100%' }}>
+            <div
+              ref={scopesColRef}
+              style={{
+                flex: '1 1 38%',
+                minWidth: 0,
+                height: '100%',
+                borderRadius: '12px',
+                outline: activeTab === 'scopes' ? '1px solid rgba(56, 189, 248, 0.35)' : 'none'
+              }}
+            >
               <ScopePanel />
             </div>
-            <div style={{ flex: '1 1 27%', minWidth: 0, height: '100%' }}>
+            <div
+              ref={stackColRef}
+              style={{
+                flex: '1 1 27%',
+                minWidth: 0,
+                height: '100%',
+                borderRadius: '12px',
+                outline: activeTab === 'stack' ? '1px solid rgba(167, 139, 250, 0.35)' : 'none'
+              }}
+            >
               <CallStackPanel />
             </div>
-            <div style={{ flex: '1 1 35%', minWidth: 0, height: '100%' }}>
+            <div
+              ref={heapColRef}
+              style={{
+                flex: '1 1 35%',
+                minWidth: 0,
+                height: '100%',
+                borderRadius: '12px',
+                outline: activeTab === 'heap' ? '1px solid rgba(229, 169, 59, 0.35)' : 'none'
+              }}
+            >
               <HeapPanel />
             </div>
           </div>
         ) : (
           <div style={{ width: '100%', height: '100%', padding: '8px', overflow: 'hidden' }}>
-            {activeTab === 'scopes' && <ScopePanel />}
-            {activeTab === 'stack' && <CallStackPanel />}
-            {activeTab === 'heap' && <HeapPanel />}
+            {activeTab === 'scopes' && <ScopePanel hideHeader />}
+            {activeTab === 'stack' && <CallStackPanel hideHeader />}
+            {activeTab === 'heap' && <HeapPanel hideHeader />}
           </div>
         )}
       </div>

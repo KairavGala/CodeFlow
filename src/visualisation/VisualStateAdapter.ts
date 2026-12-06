@@ -58,6 +58,7 @@ export function createEmptyVisualState(): VisualState {
     decision: null,
     decisionHistory: [],
     loop: null,
+    loops: [],
     activeFunction: null,
     callStack: [],
     recursionTree: [],
@@ -81,8 +82,47 @@ export function createEmptyVisualState(): VisualState {
 }
 
 /**
- * Extracts human-readable condition text from source code by line number.
+ * Extracts a concise, non-comment source code snippet for an executed line (F15).
+ * Returns undefined if source is absent or the line is empty/comment-only.
  */
+function extractSourceSnippet(source: string, line: number): string | undefined {
+  if (!source || line <= 0) return undefined;
+  const lines = source.split('\n');
+  const raw = lines[line - 1];
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
+    return undefined;
+  }
+  return trimmed.length > 56 ? `${trimmed.slice(0, 53)}...` : trimmed;
+}
+
+/**
+ * Checks whether the statement on a source line begins with a loop construct,
+ * ignoring pure comment lines.
+ */
+function isLoopHeaderSourceLine(source: string, line: number): boolean {
+  const snippet = extractSourceSnippet(source, line);
+  if (!snippet) return false;
+  return /^(?:for|while|do)\b/.test(snippet);
+}
+
+/**
+ * Extracts a loop index/condition variable identifier purely from loop syntax
+ * without ever guessing or fabricating a default variable name (F18).
+ */
+function extractLoopVariableName(source: string, line: number): string | null {
+  const snippet = extractSourceSnippet(source, line);
+  if (!snippet) return null;
+
+  const forMatch = snippet.match(/^for\s*\(\s*(?:let|var|const)?\s*([a-zA-Z_$][\w$]*)/);
+  if (forMatch?.[1]) return forMatch[1];
+
+  const whileMatch = snippet.match(/^while\s*\(\s*([a-zA-Z_$][\w$]*)/);
+  if (whileMatch?.[1]) return whileMatch[1];
+
+  return null;
+}
 function extractConditionText(source: string, line: number): string {
   if (!source || line <= 0) return 'condition';
   const lines = source.split('\n');
@@ -253,72 +293,122 @@ export function adaptExecutionVisualState(
     }
   }
 
-  // 3. RECONSTRUCT LOOP & ITERATION STATE
-  let activeLoop: VisualLoop | null = null;
-  const loopIterations: VisualLoop['iterationHistory'] = [];
-  let loopCount = 0;
-  let lastLoopLine = 1;
-  let lastLoopType: 'for' | 'while' = 'for';
+  // 3. RECONSTRUCT LOOP & ITERATION STATE (scoped independently per loop line F18)
+  interface AccumulatedLoop {
+    loopType: 'for' | 'while';
+    line: number;
+    currentIteration: number;
+    iterations: VisualLoop['iterationHistory'];
+    lastConditionResult?: boolean;
+    isTerminated: boolean;
+    lastStepIndex: number;
+  }
+
+  const loopsByLine = new Map<number, AccumulatedLoop>();
+  let lastTouchedLoopLine: number | null = null;
 
   for (let i = 0; i < pastEvents.length; i++) {
     const evt = pastEvents[i];
-    if (evt.type === 'loop_iteration') {
-      loopCount++;
-      const line = evt.location?.line ?? lastLoopLine;
-      lastLoopLine = line;
-      if (evt.description.toLowerCase().includes('while')) {
-        lastLoopType = 'while';
+    const evtLine = evt.location?.line;
+    if (evt.type === 'loop_iteration' && evtLine) {
+      let acc = loopsByLine.get(evtLine);
+      if (!acc) {
+        acc = {
+          loopType: evt.description.toLowerCase().includes('while') ? 'while' : 'for',
+          line: evtLine,
+          currentIteration: 0,
+          iterations: [],
+          lastConditionResult: true,
+          isTerminated: false,
+          lastStepIndex: i
+        };
+        loopsByLine.set(evtLine, acc);
       }
-      loopIterations.push({
-        iteration: loopCount,
+      const iterNum = typeof evt.value === 'number' ? evt.value : acc.iterations.length + 1;
+      acc.currentIteration = iterNum;
+      acc.isTerminated = false;
+      acc.lastConditionResult = true;
+      acc.lastStepIndex = i;
+      acc.iterations.push({
+        iteration: iterNum,
         stepIndex: i,
         value: evt.value,
-        line
+        line: evtLine
       });
+      lastTouchedLoopLine = evtLine;
+    } else if (evt.type === 'condition_evaluate' && evtLine && loopsByLine.has(evtLine)) {
+      const acc = loopsByLine.get(evtLine)!;
+      acc.lastConditionResult = Boolean(evt.value);
+      acc.isTerminated = evt.value === false;
+      acc.lastStepIndex = i;
+      lastTouchedLoopLine = evtLine;
     }
   }
 
-  if (loopCount > 0 || currentEvent?.type === 'loop_iteration') {
-    let stage: VisualLoop['stage'] = 'body';
-    if (currentEvent?.type === 'condition_evaluate') {
-      stage = 'condition';
-    } else if (currentEvent?.type === 'variable_reassign') {
-      stage = 'update';
-    } else if (currentEvent?.type === 'loop_iteration') {
-      stage = 'body';
-    }
-
-    // Determine current index variable from active environment
-    let indexVarObj: VisualLoop['indexVariable'] | undefined;
-    if (snapshot) {
-      for (const env of Object.values(snapshot.environments)) {
-        if (env.bindings['i']) {
-          indexVarObj = { name: 'i', value: env.bindings['i'].value };
-          break;
-        } else if (env.bindings['index']) {
-          indexVarObj = { name: 'index', value: env.bindings['index'].value };
-          break;
-        }
+  const allLoops: VisualLoop[] = Array.from(loopsByLine.values()).map((acc) => {
+    const isFocusedLoop = acc.line === lastTouchedLoopLine;
+    let stage: VisualLoop['stage'] = acc.isTerminated ? 'terminated' : 'body';
+    if (isFocusedLoop && !acc.isTerminated) {
+      if (currentEvent?.type === 'condition_evaluate') {
+        stage = 'condition';
+      } else if (currentEvent?.type === 'variable_reassign') {
+        stage = 'update';
       }
     }
 
-    const isTerminated = currentEvent?.type === 'condition_evaluate' && currentEvent.value === false;
+    const declaredVarName = extractLoopVariableName(source, acc.line);
+    let indexVarObj: VisualLoop['indexVariable'] | undefined;
+    if (declaredVarName) {
+      const candidateSnaps = [snapshot, session.getSnapshot(acc.lastStepIndex)];
+      for (const candidateSnap of candidateSnaps) {
+        if (!candidateSnap) continue;
+        for (const env of Object.values(candidateSnap.environments)) {
+          const b = env.bindings[declaredVarName];
+          if (b && b.state === 'initialized') {
+            indexVarObj = { name: declaredVarName, value: b.value };
+            break;
+          }
+        }
+        if (indexVarObj) break;
+      }
+    }
 
-    activeLoop = {
-      loopType: lastLoopType,
-      line: lastLoopLine,
-      currentIteration: loopCount,
-      totalIterationsSoFar: loopCount,
-      stage: isTerminated ? 'terminated' : stage,
+    return {
+      loopType: acc.loopType,
+      line: acc.line,
+      currentIteration: acc.currentIteration,
+      totalIterationsSoFar: acc.iterations.length,
+      stage,
       indexVariable: indexVarObj,
-      conditionText: extractConditionText(source, lastLoopLine),
-      conditionResult: currentEvent?.type === 'condition_evaluate' ? Boolean(currentEvent.value) : true,
-      isTerminated,
-      iterationHistory: loopIterations
+      conditionText: extractConditionText(source, acc.line),
+      conditionResult: acc.lastConditionResult ?? true,
+      isTerminated: acc.isTerminated,
+      iterationHistory: acc.iterations
     };
+  });
+
+  const activeLoop: VisualLoop | null =
+    (activeLine && allLoops.find((l) => l.line === activeLine)) ||
+    (lastTouchedLoopLine !== null ? allLoops.find((l) => l.line === lastTouchedLoopLine) : undefined) ||
+    allLoops[allLoops.length - 1] ||
+    null;
+
+  // 4. RECONSTRUCT FUNCTION FRAMES & RECURSION (F17: real invocation args + activation step)
+  const frameActivationMeta = new Map<string, { args?: any[]; stepIndex: number }>();
+  for (let i = 0; i < pastEvents.length; i++) {
+    const evt = pastEvents[i];
+    if (evt.type === 'function_call') {
+      const snapAtStep = session.getSnapshot(i);
+      const topFrame = snapAtStep?.callStack?.[snapAtStep.callStack.length - 1];
+      if (topFrame && !frameActivationMeta.has(topFrame.frameId)) {
+        frameActivationMeta.set(topFrame.frameId, {
+          args: Array.isArray(evt.value) ? evt.value : undefined,
+          stepIndex: i
+        });
+      }
+    }
   }
 
-  // 4. RECONSTRUCT FUNCTION FRAMES & RECURSION
   const callStackFrames: VisualFunctionFrame[] = [];
   if (snapshot?.callStack) {
     for (let i = 0; i < snapshot.callStack.length; i++) {
@@ -335,12 +425,16 @@ export function adaptExecutionVisualState(
         }
       }
 
+      const meta = frameActivationMeta.get(frame.frameId);
+
       callStackFrames.push({
         frameId: frame.frameId,
         functionName: frame.functionName,
         callSiteLine: frame.callLocation?.line,
+        stepIndex: meta?.stepIndex,
         depth: i,
         parameters: params,
+        argumentsList: meta?.args,
         localVariables: locals,
         isReturning: currentEvent?.type === 'function_return' && i === snapshot.callStack.length - 1,
         returnValue: currentEvent?.type === 'function_return' ? currentEvent.value : undefined,
@@ -389,18 +483,21 @@ export function adaptExecutionVisualState(
 
   // 5. RECONSTRUCT VARIABLES & ACTIVE SCOPES
   const visualVariables: VisualVariable[] = [];
-  const heapRefCounts = new Map<string, string[]>();
+  const heapRefOwners = new Map<string, Array<{ name: string; scopeName: string }>>();
 
   if (snapshot) {
     for (const [envId, env] of Object.entries(snapshot.environments)) {
+      const scopeLabel = env.name || env.type;
       for (const [name, b] of Object.entries(env.bindings)) {
         if (name === 'console' || name === 'undefined') continue; // filter standard globals
 
         const pointsToHeapId = extractHeapId(b.value);
         if (pointsToHeapId) {
-          const list = heapRefCounts.get(pointsToHeapId) || [];
-          if (!list.includes(name)) list.push(name);
-          heapRefCounts.set(pointsToHeapId, list);
+          const list = heapRefOwners.get(pointsToHeapId) || [];
+          if (!list.some((item) => item.name === name && item.scopeName === scopeLabel)) {
+            list.push({ name, scopeName: scopeLabel });
+          }
+          heapRefOwners.set(pointsToHeapId, list);
         }
 
         const isChanged = currentEvent?.variable === name &&
@@ -411,7 +508,7 @@ export function adaptExecutionVisualState(
         visualVariables.push({
           name,
           scopeId: envId,
-          scopeName: env.name || env.type,
+          scopeName: scopeLabel,
           kind: b.kind,
           state: b.state,
           value: b.value,
@@ -433,7 +530,8 @@ export function adaptExecutionVisualState(
   if (snapshot?.heap) {
     for (const [rawHeapId, entity] of Object.entries(snapshot.heap)) {
       const cleanId = rawHeapId.startsWith('heap-') ? rawHeapId : `heap-${rawHeapId}`;
-      const referencingVars = heapRefCounts.get(cleanId) || heapRefCounts.get(rawHeapId) || [];
+      const ownerEntries = heapRefOwners.get(cleanId) || heapRefOwners.get(rawHeapId) || [];
+      const referencingVars = Array.from(new Set(ownerEntries.map((o) => o.name)));
 
       const isTargetMutated = Boolean(
         currentEvent?.heapId === cleanId ||
@@ -452,11 +550,11 @@ export function adaptExecutionVisualState(
         newValue: isTargetMutated ? currentEvent?.value : undefined
       };
 
-      for (const vName of referencingVars) {
+      for (const owner of ownerEntries) {
         visualReferences.push({
-          id: `ref-${vName}-${cleanId}`,
-          fromVariable: vName,
-          fromScopeName: 'scope',
+          id: `ref-${owner.scopeName}-${owner.name}-${cleanId}`,
+          fromVariable: owner.name,
+          fromScopeName: owner.scopeName,
           toHeapId: cleanId,
           isShared: referencingVars.length > 1,
           isTargetMutated
@@ -465,63 +563,131 @@ export function adaptExecutionVisualState(
     }
   }
 
-  // 7. RECONSTRUCT UNIFIED EXECUTION MAP
+  // 7. RECONSTRUCT UNIFIED EXECUTION MAP (F15: priority classification, source snippets & real edges)
   const mapNodes: VisualExecutionMapNode[] = [];
   const mapEdges: VisualExecutionMapEdge[] = [];
-  const seenLines = new Set<number>();
+  const eventsByLine = new Map<number, ExecutionEvent[]>();
 
   for (let i = 0; i < timeline.length; i++) {
     const evt = timeline[i];
     const line = evt.location?.line;
-    if (!line || seenLines.has(line)) continue;
-    seenLines.add(line);
+    if (!line) continue;
+    const list = eventsByLine.get(line) || [];
+    list.push(evt);
+    eventsByLine.set(line, list);
+  }
 
-    let cat: VisualExecutionMapNode['category'] = 'control';
-    if (evt.type === 'variable_declare' || evt.type === 'variable_init' || evt.type === 'variable_reassign') {
-      cat = 'variable';
-    } else if (evt.type === 'loop_iteration') {
-      cat = 'loop';
-    } else if (evt.type === 'function_call' || evt.type === 'function_return') {
-      cat = 'function';
-    } else if (evt.type === 'console_output') {
-      cat = 'output';
-    } else if (evt.type === 'runtime_error') {
-      cat = 'error';
+  const classifyLineEvents = (line: number, evts: ExecutionEvent[]): VisualExecutionMapNode['category'] => {
+    const types = new Set(evts.map((e) => e.type));
+    if (types.has('runtime_error')) return 'error';
+    if (types.has('loop_iteration') || isLoopHeaderSourceLine(source, line)) return 'loop';
+    if (types.has('condition_evaluate') || types.has('branch_enter')) return 'control';
+    if (types.has('console_output')) return 'output';
+    if (types.has('function_call') || types.has('function_return')) return 'function';
+    if (
+      types.has('variable_declare') ||
+      types.has('variable_init') ||
+      types.has('variable_reassign') ||
+      types.has('heap_allocate') ||
+      types.has('property_change') ||
+      types.has('element_change')
+    ) {
+      return 'variable';
     }
+    return 'control';
+  };
 
+  const nodeCategoryById = new Map<string, VisualExecutionMapNode['category']>();
+
+  for (const [line, evts] of eventsByLine.entries()) {
     const isCurrent = line === activeLine;
-    const isPast = pastEvents.some(e => e.location?.line === line);
+    const pastForLine = pastEvents.filter((e) => e.location?.line === line);
+    const isPast = pastForLine.length > 0;
+    const cat = classifyLineEvents(line, evts);
+    const id = `map-node-${line}`;
+    nodeCategoryById.set(id, cat);
+
+    const snippet = extractSourceSnippet(source, line);
+    const isLifecycleOnly = evts.every(
+      (e) => e.type === 'program_start' || e.type === 'program_complete'
+    );
 
     mapNodes.push({
-      id: `map-node-${line}`,
+      id,
       line,
       label: `L${line}`,
+      codeSnippet: snippet ?? (isLifecycleOnly ? 'Program entry & completion' : undefined),
       category: cat,
-      state: isCurrent ? 'executing' : isPast ? 'completed' : 'pending',
-      executionCount: pastEvents.filter(e => e.location?.line === line).length,
+      state: isCurrent ? (currentEvent?.type === 'runtime_error' ? 'error' : 'executing') : isPast ? 'completed' : 'pending',
+      executionCount: pastForLine.length,
       isCurrent,
-      stepIndices: timeline.filter(e => e.location?.line === line).map(e => e.index)
+      stepIndices: evts.map((e) => e.index)
     });
   }
 
   mapNodes.sort((a, b) => a.line - b.line);
 
-  // Connect adjacent lines as execution map edges
-  for (let i = 0; i < mapNodes.length - 1; i++) {
-    const fromNode = mapNodes[i];
-    const toNode = mapNodes[i + 1];
-    const isTraversed = fromNode.state === 'completed' && toNode.state !== 'pending';
-    const isCurrentEdge = fromNode.isCurrent;
+  // Build genuine directional execution edges from recorded chronological line transitions
+  const edgeAccumulator = new Map<string, VisualExecutionMapEdge>();
+  let lastTraversedEdgeKey: string | null = null;
+  let lastConditionOutcome: { line: number; value: boolean } | null = null;
 
-    mapEdges.push({
-      id: `edge-${fromNode.id}-${toNode.id}`,
-      fromId: fromNode.id,
-      toId: toNode.id,
-      type: 'sequence',
-      isTraversed,
-      isCurrent: isCurrentEdge
-    });
+  for (let i = 0; i < timeline.length - 1; i++) {
+    const fromEvt = timeline[i];
+    if (fromEvt.type === 'condition_evaluate' && fromEvt.location?.line && typeof fromEvt.value === 'boolean') {
+      lastConditionOutcome = { line: fromEvt.location.line, value: fromEvt.value };
+    }
+
+    const fromLine = fromEvt.location?.line;
+    const toEvt = timeline[i + 1];
+    const toLine = toEvt.location?.line;
+    if (!fromLine || !toLine || fromLine === toLine) continue;
+
+    const fromId = `map-node-${fromLine}`;
+    const toId = `map-node-${toLine}`;
+    const prevDepth = session.getSnapshot(i)?.callStack?.length ?? 0;
+    const nextDepth = session.getSnapshot(i + 1)?.callStack?.length ?? 0;
+
+    let edgeType: VisualExecutionMapEdge['type'] = 'sequence';
+    if (fromEvt.type === 'function_call' || nextDepth > prevDepth) {
+      edgeType = 'call';
+    } else if (fromEvt.type === 'function_return' || nextDepth < prevDepth) {
+      edgeType = 'return';
+    } else if (
+      toLine < fromLine &&
+      (nodeCategoryById.get(toId) === 'loop' || toEvt.type === 'loop_iteration' || toEvt.type === 'condition_evaluate')
+    ) {
+      edgeType = 'loop_back';
+    } else if (lastConditionOutcome && lastConditionOutcome.line === fromLine) {
+      edgeType = lastConditionOutcome.value ? 'branch_true' : 'branch_false';
+    }
+
+    const key = `${fromId}->${toId}:${edgeType}`;
+    const hasOccurred = i + 1 <= clampedStep;
+    const existing = edgeAccumulator.get(key);
+    if (!existing) {
+      edgeAccumulator.set(key, {
+        id: `edge-${fromId}-${toId}-${edgeType}`,
+        fromId,
+        toId,
+        type: edgeType,
+        isTraversed: hasOccurred,
+        isCurrent: false
+      });
+    } else if (hasOccurred) {
+      existing.isTraversed = true;
+    }
+
+    if (hasOccurred) {
+      lastTraversedEdgeKey = key;
+    }
   }
+
+  if (lastTraversedEdgeKey && edgeAccumulator.has(lastTraversedEdgeKey)) {
+    edgeAccumulator.get(lastTraversedEdgeKey)!.isCurrent = true;
+  }
+
+  mapEdges.push(...edgeAccumulator.values());
 
   const executionMap: VisualExecutionMap = {
     nodes: mapNodes,
@@ -595,6 +761,7 @@ export function adaptExecutionVisualState(
     decision: latestDecision,
     decisionHistory,
     loop: activeLoop,
+    loops: allLoops,
     activeFunction,
     callStack: callStackFrames,
     recursionTree,

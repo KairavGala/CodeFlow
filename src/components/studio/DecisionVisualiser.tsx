@@ -195,17 +195,26 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'space-between',
+              gap: '8px',
               fontSize: '12px',
               fontWeight: 500,
               color: 'var(--text-secondary)',
-              marginBottom: '8px'
+              marginBottom: '8px',
+              flexWrap: 'wrap'
             }}
           >
-            <History size={13} strokeWidth={1.5} />
-            <span className="tabular-nums">Decision history ({history.length})</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <History size={13} strokeWidth={1.5} />
+              <span className="tabular-nums">Decision history ({history.length})</span>
+            </span>
+            {history.length > 4 && (
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 400 }}>
+                Scroll list to inspect earlier decisions
+              </span>
+            )}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '180px', overflowY: 'auto', paddingRight: '4px' }}>
             {history.map((h, i) => {
               const isSelected = h.stepIndex === active.stepIndex;
               return (
@@ -241,7 +250,7 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
                         fontSize: '11px',
                         fontFamily: 'var(--font-mono)',
                         fontWeight: 500,
-                        color: h.evaluatedValue ? 'var(--accent-emerald)' : 'var(--accent-rose)'
+                        color: h.evaluatedValue ? 'var(--accent-emerald)' : 'var(--text-secondary)'
                       }}
                     >
                       {String(h.evaluatedValue)}
