@@ -16,7 +16,7 @@
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createExecutionSession } from '../../src/engine/index.js';
 import { adaptExecutionVisualState } from '../../src/visualisation/index.js';
 import { useWorkspaceStore } from '../../src/store/workspaceStore.js';
@@ -36,12 +36,18 @@ import { MemoryVisualiser } from '../../src/components/studio/MemoryVisualiser.j
 import { OnboardingModal } from '../../src/components/common/OnboardingModal.js';
 import { ExplanationMessage } from '../../src/components/assistant/ExplanationMessage.js';
 import { QuickActions } from '../../src/components/assistant/QuickActions.js';
+import { AIAssistantPanel } from '../../src/components/assistant/AIAssistantPanel.js';
+import { checkAiHealth, AiClientError } from '../../src/services/aiClient.js';
 
 describe('Impeccable Fixes Regression Suite', () => {
   beforeEach(() => {
     useWorkspaceStore.getState().resetExecution();
     useWorkspaceStore.getState().loadExample(EXAMPLE_PROGRAMS[7].code, EXAMPLE_PROGRAMS[7].id);
     useOnboardingStore.setState({ isOnboardingOpen: false, isShortcutsOpen: false, currentStep: 0 });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('1. Dismissing ErrorBanner hides only the banner and preserves recorded session/snapshots (F4, F31)', () => {
@@ -150,13 +156,16 @@ describe('Impeccable Fixes Regression Suite', () => {
     expect(useWorkspaceStore.getState().isTraceStale).toBe(true);
     expect(useWorkspaceStore.getState().activeExampleId).toBe('custom');
 
-    // Navbar displays Modified badge
+    // Navbar displays Modified badge using persistent responsive class (stays visible < 1120px)
     const navbarHtml = renderToStaticMarkup(
       React.createElement(Navbar, {
         isTraceStaleOverride: useWorkspaceStore.getState().isTraceStale,
         activeExampleIdOverride: useWorkspaceStore.getState().activeExampleId
       })
     );
+    expect(navbarHtml).toContain('data-testid="navbar-modified-badge"');
+    expect(navbarHtml).toContain('navbar-stale-badge');
+    expect(navbarHtml).not.toContain('navbar-status-badge" title="Code has changed');
     expect(navbarHtml).toContain('Modified');
     expect(navbarHtml).toContain('Custom code');
 
@@ -382,5 +391,85 @@ describe('Impeccable Fixes Regression Suite', () => {
     expect(msgHtml).toContain('Execution steps (1)');
     expect(msgHtml).toContain('Telemetry link');
     expect(msgHtml).not.toContain('open=""');
+  });
+
+  it('11. checkAiHealth parses HTTP 503 { configured: false } cleanly and distinguishes offline/network failures', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    // Case A: 503 with configured: false JSON
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: 'misconfigured',
+          configured: false,
+          model: 'gemini-3.8-flash',
+          deadlineMs: 9000,
+          environment: 'development',
+          timestamp: '2026-12-07T00:00:00.000Z'
+        }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    const unconfigured = await checkAiHealth();
+    expect(unconfigured.configured).toBe(false);
+    expect(unconfigured.status).toBe('misconfigured');
+
+    // Case B: 200 with configured: true JSON
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: 'ok',
+          configured: true,
+          model: 'gemini-3.8-flash',
+          deadlineMs: 9000,
+          environment: 'development',
+          timestamp: '2026-12-07T00:00:00.000Z'
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    const ready = await checkAiHealth();
+    expect(ready.configured).toBe(true);
+    expect(ready.model).toBe('gemini-3.8-flash');
+
+    // Case C: non-JSON 502/500 gateway error still throws HEALTH_CHECK_FAILED
+    fetchSpy.mockResolvedValueOnce(
+      new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } })
+    );
+    await expect(checkAiHealth()).rejects.toMatchObject({
+      name: 'AiClientError',
+      code: 'HEALTH_CHECK_FAILED'
+    });
+
+    // Case D: genuine network outage rejects cleanly
+    fetchSpy.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await expect(checkAiHealth()).rejects.toBeInstanceOf(AiClientError);
+
+    // UI status copy verification
+    const missingKeyHtml = renderToStaticMarkup(
+      React.createElement(AIAssistantPanel, {
+        isOpenOverride: true,
+        cloudStatusOverride: 'unconfigured',
+        cloudModelOverride: 'gemini-3.8-flash'
+      })
+    );
+    expect(missingKeyHtml).toContain('Local ready · Cloud key missing');
+
+    const offlineHtml = renderToStaticMarkup(
+      React.createElement(AIAssistantPanel, {
+        isOpenOverride: true,
+        cloudStatusOverride: 'unreachable'
+      })
+    );
+    expect(offlineHtml).toContain('Local ready · Cloud offline');
+
+    const readyHtml = renderToStaticMarkup(
+      React.createElement(AIAssistantPanel, {
+        isOpenOverride: true,
+        cloudStatusOverride: 'ready',
+        cloudModelOverride: 'gemini-3.8-flash'
+      })
+    );
+    expect(readyHtml).toContain('Local ready · gemini-3.8-flash ready');
   });
 });

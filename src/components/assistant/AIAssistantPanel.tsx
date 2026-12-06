@@ -8,6 +8,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAiStore } from '../../store/aiStore.js';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
+import { checkAiHealth } from '../../services/aiClient.js';
 import { ContextIndicator } from './ContextIndicator.js';
 import { ExplanationMessage } from './ExplanationMessage.js';
 import { QuickActions } from './QuickActions.js';
@@ -20,8 +21,21 @@ import {
   MessageSquareCode
 } from 'lucide-react';
 
-export const AIAssistantPanel: React.FC = () => {
-  const isOpen = useAiStore((s) => s.isOpen);
+export type CloudHealthStatus = 'unknown' | 'ready' | 'unconfigured' | 'unreachable';
+
+export interface AIAssistantPanelProps {
+  isOpenOverride?: boolean;
+  cloudStatusOverride?: CloudHealthStatus;
+  cloudModelOverride?: string | null;
+}
+
+export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
+  isOpenOverride,
+  cloudStatusOverride,
+  cloudModelOverride
+}) => {
+  const storeIsOpen = useAiStore((s) => s.isOpen);
+  const isOpen = isOpenOverride !== undefined ? isOpenOverride : storeIsOpen;
   const togglePanel = useAiStore((s) => s.togglePanel);
   const messages = useAiStore((s) => s.messages);
   const isLoading = useAiStore((s) => s.isLoading);
@@ -32,33 +46,35 @@ export const AIAssistantPanel: React.FC = () => {
 
   const [inputVal, setInputVal] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [cloudStatus, setCloudStatus] = useState<'unknown' | 'ready' | 'unconfigured' | 'unreachable'>('unknown');
-  const [cloudModel, setCloudModel] = useState<string | null>(null);
+  const [storeCloudStatus, setStoreCloudStatus] = useState<CloudHealthStatus>('unknown');
+  const [storeCloudModel, setStoreCloudModel] = useState<string | null>(null);
   const isOnboardingOpen = useOnboardingStore((s) => s.isOnboardingOpen);
   const isShortcutsOpen = useOnboardingStore((s) => s.isShortcutsOpen);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Check Gemini API health once when opened without triggering any LLM generation (F25)
+  const cloudStatus = cloudStatusOverride ?? storeCloudStatus;
+  const cloudModel = cloudModelOverride !== undefined ? cloudModelOverride : storeCloudModel;
+
+  // Check Gemini API health once when opened without triggering any LLM generation (F25).
+  // Uses shared checkAiHealth() so HTTP 503 `{ configured: false }` is classified as unconfigured.
   useEffect(() => {
-    if (!isOpen || typeof window === 'undefined' || typeof fetch !== 'function') return;
+    if (!isOpen || cloudStatusOverride !== undefined || typeof window === 'undefined' || typeof fetch !== 'function') {
+      return;
+    }
     let cancelled = false;
-    fetch('/api/ai/health')
-      .then((res) => (res.ok ? res.json() : null))
+    checkAiHealth()
       .then((data) => {
-        if (cancelled || !data || typeof data.configured !== 'boolean') {
-          if (!cancelled) setCloudStatus('unreachable');
-          return;
-        }
-        setCloudModel(typeof data.model === 'string' ? data.model : null);
-        setCloudStatus(data.configured ? 'ready' : 'unconfigured');
+        if (cancelled) return;
+        setStoreCloudModel(typeof data.model === 'string' ? data.model : null);
+        setStoreCloudStatus(data.configured ? 'ready' : 'unconfigured');
       })
       .catch(() => {
-        if (!cancelled) setCloudStatus('unreachable');
+        if (!cancelled) setStoreCloudStatus('unreachable');
       });
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, cloudStatusOverride]);
 
   // Escape closes the AI Tutor drawer and restores focus to its toggle button (F9)
   useEffect(() => {

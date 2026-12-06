@@ -266,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </nav>
 
       {/* Right: Execution Status & Actions */}
-      <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+      <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap', maxWidth: '100%' }}>
         {/* Status Indicator (F14) */}
         {isExecuting && (
           <div className="badge badge-cyan navbar-status-badge" style={{ gap: '6px' }}>
@@ -277,9 +277,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {!isExecuting && isTraceStale && (
           <div
-            className="badge badge-amber navbar-status-badge"
+            data-testid="navbar-modified-badge"
+            className="badge badge-amber navbar-stale-badge"
             title="Code has changed since the last execution. Click Execute to refresh the trace."
-            style={{ gap: '6px' }}
+            style={{ gap: '5px', whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             <Edit3 size={12} strokeWidth={1.75} aria-hidden="true" />
             <span>Modified</span>

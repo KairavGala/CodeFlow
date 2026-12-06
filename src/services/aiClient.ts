@@ -196,6 +196,8 @@ export async function explainExecution(
 
 /**
  * Checks AI service configuration and health status.
+ * Parses structured JSON payloads even on HTTP 503 (misconfigured server key)
+ * so UI surfaces accurately distinguish missing configuration from network failures.
  */
 export async function checkAiHealth(): Promise<HealthResponse> {
   const controller = new AbortController();
@@ -204,14 +206,29 @@ export async function checkAiHealth(): Promise<HealthResponse> {
   try {
     const res = await fetch('/api/ai/health', { signal: controller.signal });
     clearTimeout(timeoutId);
+
+    let json: any = null;
+    try {
+      json = await res.json();
+    } catch {
+      json = null;
+    }
+
+    if (json && typeof json.configured === 'boolean') {
+      return json as HealthResponse;
+    }
+
     if (!res.ok) {
       throw new Error(`Health check returned status ${res.status}`);
     }
-    const json = await res.json();
-    return json;
+
+    throw new Error('Invalid health check response payload');
   } catch (err: any) {
     clearTimeout(timeoutId);
-    throw new AiClientError(err.message || 'AI health check failed', {
+    if (err instanceof AiClientError) {
+      throw err;
+    }
+    throw new AiClientError(err?.message || 'AI health check failed', {
       code: 'HEALTH_CHECK_FAILED',
       isRetryable: true
     });
