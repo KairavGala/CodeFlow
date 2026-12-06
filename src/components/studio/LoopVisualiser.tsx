@@ -75,7 +75,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
               justifyContent: 'center'
             }}
           >
-            <Repeat size={15} strokeWidth={1.5} color="var(--accent-purple)" />
+            <Repeat size={15} strokeWidth={1.5} color="var(--accent-amber)" />
           </div>
           <div>
             <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
@@ -87,7 +87,7 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
           </div>
         </div>
 
-        <span className={`badge ${loop.isTerminated ? 'badge-rose' : 'badge-purple'}`}>
+        <span className={`badge ${loop.isTerminated ? 'badge-neutral' : 'badge-amber'}`}>
           {loop.isTerminated ? 'Terminated' : `Iteration ${loop.currentIteration}`}
         </span>
       </div>
@@ -108,22 +108,22 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
           Loop stage
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           {STAGES.map((s, idx) => {
             const isCurrentStage = loop.stage === s.key;
             return (
               <React.Fragment key={s.key}>
                 <div
                   style={{
-                    flex: 1,
+                    flex: '1 1 70px',
                     padding: '8px 6px',
                     borderRadius: '8px',
                     textAlign: 'center',
                     fontSize: '12px',
                     fontWeight: isCurrentStage ? 500 : 400,
-                    backgroundColor: isCurrentStage ? 'rgba(167, 139, 250, 0.14)' : 'var(--bg-panel)',
-                    border: `1px solid ${isCurrentStage ? 'rgba(167, 139, 250, 0.45)' : 'var(--border-subtle)'}`,
-                    color: isCurrentStage ? '#e9d5ff' : 'var(--text-muted)'
+                    backgroundColor: isCurrentStage ? 'rgba(229, 169, 59, 0.14)' : 'var(--bg-panel)',
+                    border: `1px solid ${isCurrentStage ? 'rgba(229, 169, 59, 0.45)' : 'var(--border-subtle)'}`,
+                    color: isCurrentStage ? '#f3c669' : 'var(--text-muted)'
                   }}
                 >
                   {s.label}
@@ -151,15 +151,21 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
           }}
         >
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Loop variable</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--accent-cyan)', fontWeight: 500 }}>
-              {loop.indexVariable?.name || 'i'}
-            </span>
-            <span style={{ color: 'var(--text-muted)' }}>=</span>
-            <span className="badge badge-emerald" style={{ fontSize: '12px' }}>
-              {loop.indexVariable?.value !== undefined ? formatRuntimeValue(loop.indexVariable.value) : '0'}
-            </span>
-          </div>
+          {loop.indexVariable ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--accent-cyan)', fontWeight: 500 }}>
+                {loop.indexVariable.name}
+              </span>
+              <span style={{ color: 'var(--text-muted)' }}>=</span>
+              <span className="badge badge-cyan" style={{ fontSize: '12px' }}>
+                {loop.indexVariable.value !== undefined ? formatRuntimeValue(loop.indexVariable.value) : 'undefined'}
+              </span>
+            </div>
+          ) : (
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              No single index variable tracked
+            </div>
+          )}
         </div>
 
         <div
@@ -226,8 +232,8 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
                     alignItems: 'center',
                     gap: '6px',
                     padding: '4px 10px',
-                    backgroundColor: isCurrentIter ? 'rgba(167, 139, 250, 0.14)' : 'var(--bg-canvas)',
-                    border: `1px solid ${isCurrentIter ? 'rgba(167, 139, 250, 0.5)' : 'var(--border-subtle)'}`,
+                    backgroundColor: isCurrentIter ? 'rgba(229, 169, 59, 0.14)' : 'var(--bg-canvas)',
+                    border: `1px solid ${isCurrentIter ? 'rgba(229, 169, 59, 0.5)' : 'var(--border-subtle)'}`,
                     borderRadius: '6px',
                     color: isCurrentIter ? 'var(--text-primary)' : 'var(--text-secondary)',
                     fontSize: '11.5px',
@@ -238,8 +244,8 @@ export const LoopVisualiser: React.FC<LoopVisualiserProps> = ({ loop, onJumpToSt
                   <Play
                     size={10}
                     strokeWidth={1.5}
-                    color={isCurrentIter ? 'var(--accent-purple)' : 'var(--text-muted)'}
-                    fill={isCurrentIter ? 'var(--accent-purple)' : 'var(--text-muted)'}
+                    color={isCurrentIter ? 'var(--accent-amber)' : 'var(--text-muted)'}
+                    fill={isCurrentIter ? 'var(--accent-amber)' : 'var(--text-muted)'}
                   />
                   <span>Iter {iter.iteration}</span>
                 </button>

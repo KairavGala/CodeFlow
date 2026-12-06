@@ -7,7 +7,9 @@
 
 import React, { useEffect } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import { formatTelemetryText, formatStepCoord } from '../../utils/formatTelemetry.js';
+import { useOnboardingStore } from '../../store/onboardingStore.js';
+import { formatTelemetryText } from '../../utils/formatTelemetry.js';
+import { getSemanticTokenForEventType } from '../../styles/semanticTokens.js';
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,6 +19,39 @@ import {
   Pause,
   Gauge
 } from 'lucide-react';
+
+/**
+ * Guards global playback shortcuts (F5) so typing in inputs, interacting with
+ * focused buttons/selects/sliders, or operating inside modals never triggers
+ * background timeline stepping.
+ */
+export function shouldHandleGlobalPlaybackShortcut(
+  e: Pick<KeyboardEvent, 'target' | 'altKey' | 'ctrlKey' | 'metaKey'>,
+  hasOpenModal: boolean
+): boolean {
+  if (hasOpenModal) return false;
+  if (e.altKey || e.ctrlKey || e.metaKey) return false;
+
+  const target = e.target as HTMLElement | null;
+  if (!target) return true;
+
+  const tagName = target.tagName?.toUpperCase();
+  if (
+    tagName &&
+    ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tagName)
+  ) {
+    return false;
+  }
+
+  if (target.isContentEditable) return false;
+  if (typeof target.closest === 'function') {
+    if (target.closest('[role="dialog"], [role="slider"], .monaco-editor')) {
+      return false;
+    }
+  }
+
+  return true;
+}
 
 export const PlaybackBar: React.FC = () => {
   const session = useWorkspaceStore((s) => s.session);
@@ -39,11 +74,14 @@ export const PlaybackBar: React.FC = () => {
 
   const isPlaying = playbackStatus === 'playing';
   const hasSession = session !== null && totalSteps > 0;
+  const isOnboardingOpen = useOnboardingStore((s) => s.isOnboardingOpen);
+  const isShortcutsOpen = useOnboardingStore((s) => s.isShortcutsOpen);
+  const hasOpenModal = isOnboardingOpen || isShortcutsOpen;
 
-  // Keyboard navigation shortcuts
+  // Keyboard navigation shortcuts (F5, F6)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+      if (!shouldHandleGlobalPlaybackShortcut(e, hasOpenModal)) {
         return;
       }
 
@@ -53,6 +91,12 @@ export const PlaybackBar: React.FC = () => {
       } else if (e.key === 'ArrowLeft' && canStepBackward) {
         e.preventDefault();
         previousStep();
+      } else if (e.key === 'Home' && canStepBackward) {
+        e.preventDefault();
+        firstStep();
+      } else if (e.key === 'End' && canStepForward) {
+        e.preventDefault();
+        lastStep();
       } else if (e.key === ' ' && hasSession) {
         e.preventDefault();
         if (isPlaying) pause();
@@ -62,21 +106,34 @@ export const PlaybackBar: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [hasSession, isPlaying, canStepForward, canStepBackward, nextStep, previousStep, play, pause]);
+  }, [
+    hasOpenModal,
+    hasSession,
+    isPlaying,
+    canStepForward,
+    canStepBackward,
+    firstStep,
+    lastStep,
+    nextStep,
+    previousStep,
+    play,
+    pause
+  ]);
 
   return (
     <div
+      className="playback-bar"
       style={{
-        height: '40px',
         minHeight: '40px',
         backgroundColor: 'var(--bg-subtle)',
         borderBottom: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 16px',
-        gap: '16px',
-        userSelect: 'none'
+        padding: '4px 16px',
+        gap: '12px',
+        userSelect: 'none',
+        flexWrap: 'wrap'
       }}
     >
       {/* Left: Stepping and Play/Pause Buttons */}
@@ -185,8 +242,9 @@ export const PlaybackBar: React.FC = () => {
 
       {/* Center: Live Execution Event Description */}
       <div
+        className="playback-event-desc"
         style={{
-          flex: 1,
+          flex: '1 1 200px',
           minWidth: 0,
           display: 'flex',
           alignItems: 'center',
@@ -196,7 +254,7 @@ export const PlaybackBar: React.FC = () => {
       >
         {currentEvent ? (
           <>
-            <span className={`badge badge-${getEventBadgeColor(currentEvent.type)}`} style={{ flexShrink: 0 }}>
+            <span className={getEventBadgeClass(currentEvent.type)} style={{ flexShrink: 0 }}>
               {formatEventTypeLabel(currentEvent.type)}
             </span>
             <span
@@ -220,20 +278,19 @@ export const PlaybackBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right: Signature Coordinate Chip & Speed Toggle */}
+      {/* Right: Signature Line Coordinate & Speed Toggle */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-        {hasSession && (
-          <span className="coord-chip" title="Current line and step coordinate">
-            <span style={{ color: activeLine ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
-              {formatStepCoord(activeLine, currentStep, totalSteps)}
-            </span>
+        {hasSession && activeLine && (
+          <span className="coord-chip hide-on-mobile" title={`Active line ${activeLine}`}>
+            <span style={{ color: 'var(--accent-cyan)' }}>L{activeLine}</span>
           </span>
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Gauge size={14} strokeWidth={1.5} color="var(--text-muted)" />
+          <Gauge size={14} strokeWidth={1.5} color="var(--text-muted)" aria-hidden="true" />
           <select
             aria-label="Playback speed"
+            className="cf-select"
             value={speedMs}
             onChange={(e) => setSpeed(Number(e.target.value))}
             style={{
@@ -241,7 +298,7 @@ export const PlaybackBar: React.FC = () => {
               border: '1px solid var(--border-subtle)',
               borderRadius: '6px',
               height: '28px',
-              padding: '0 8px',
+              padding: '0 24px 0 8px',
               color: 'var(--text-secondary)',
               fontSize: '12px',
               fontFamily: 'var(--font-mono)',
@@ -280,26 +337,6 @@ function formatEventTypeLabel(type: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-function getEventBadgeColor(type: string): string {
-  switch (type) {
-    case 'variable_declare':
-    case 'variable_init':
-    case 'variable_reassign':
-      return 'cyan';
-    case 'function_call':
-    case 'function_return':
-    case 'scope_enter':
-    case 'scope_exit':
-      return 'purple';
-    case 'heap_allocate':
-    case 'property_change':
-    case 'element_change':
-      return 'amber';
-    case 'console_output':
-      return 'emerald';
-    case 'runtime_error':
-      return 'rose';
-    default:
-      return 'neutral';
-  }
+function getEventBadgeClass(type: string): string {
+  return getSemanticTokenForEventType(type)?.badgeClass ?? 'badge badge-neutral';
 }

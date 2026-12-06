@@ -180,19 +180,16 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
             const propEntries = entity.properties ? Object.entries(entity.properties) : [];
 
             return (
-              <div
+              <button
+                type="button"
                 key={entity.id}
                 onClick={() => onSelectHeapId(isSelected ? null : entity.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectHeapId(isSelected ? null : entity.id);
-                  }
-                }}
+                aria-pressed={isSelected}
+                aria-label={`Select heap entity @${entity.id} (${entity.type})`}
                 className="cf-btn"
                 style={{
+                  width: '100%',
+                  textAlign: 'left',
                   backgroundColor: isSelected ? 'rgba(229, 169, 59, 0.08)' : 'var(--bg-canvas)',
                   border: `1px solid ${
                     isSelected
@@ -321,7 +318,7 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
                     </span>
                   )}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

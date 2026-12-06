@@ -78,6 +78,7 @@ export const ScopePanel: React.FC = () => {
                 {/* Scope Header */}
                 <button
                   type="button"
+                  aria-expanded={!isCollapsed}
                   onClick={() => toggleScope(env.id)}
                   style={{
                     width: '100%',
@@ -223,7 +224,7 @@ function renderBindingValue(
           setActiveTabRight('heap');
         }}
         title={`Inspect heap entity @${val.__ref}`}
-        className="badge badge-purple cf-btn"
+        className="badge badge-amber cf-btn"
         style={{ cursor: 'pointer' }}
       >
         <Box size={11} strokeWidth={1.5} />

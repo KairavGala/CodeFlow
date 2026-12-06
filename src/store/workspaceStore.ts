@@ -17,7 +17,12 @@ import {
   WorkerBridge
 } from '../engine/index.js';
 import { SerializableError } from '../engine/types/error.js';
-import { DEFAULT_EXAMPLE } from '../examples/examplePrograms.js';
+import { DEFAULT_EXAMPLE, EXAMPLE_PROGRAMS } from '../examples/examplePrograms.js';
+
+function resolveExampleId(code: string): string {
+  const match = EXAMPLE_PROGRAMS.find((example) => example.code === code);
+  return match ? match.id : 'custom';
+}
 
 export type WorkspaceView =
   | 'code'
@@ -31,12 +36,17 @@ export type WorkspaceView =
 export interface WorkspaceState {
   // Source Code & Editor
   sourceCode: string;
+  activeExampleId: string;
+  lastExecutedCode: string | null;
+  isTraceStale: boolean;
   setSourceCode: (code: string) => void;
 
   // Execution Lifecycle
   isExecuting: boolean;
   status: 'idle' | 'executing' | 'ready' | 'error';
   error: SerializableError | null;
+  isErrorBannerDismissed: boolean;
+  dismissErrorBanner: () => void;
   activeLine: number | null;
   activeColumn: number | null;
   errorLine: number | null;
@@ -76,7 +86,7 @@ export interface WorkspaceState {
   play: () => void;
   pause: () => void;
   setSpeed: (ms: number) => void;
-  loadExample: (code: string) => void;
+  loadExample: (code: string, exampleId?: string) => void;
 }
 
 let activeBridge: WorkerBridge | null = null;
@@ -84,13 +94,23 @@ let activeUnsubscribe: (() => void) | null = null;
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   sourceCode: DEFAULT_EXAMPLE,
+  activeExampleId: resolveExampleId(DEFAULT_EXAMPLE),
+  lastExecutedCode: null,
+  isTraceStale: false,
   setSourceCode: (code: string) => {
-    set({ sourceCode: code });
+    const { session, lastExecutedCode } = get();
+    set({
+      sourceCode: code,
+      activeExampleId: resolveExampleId(code),
+      isTraceStale: Boolean(session && lastExecutedCode !== null && code !== lastExecutedCode)
+    });
   },
 
   isExecuting: false,
   status: 'idle',
   error: null,
+  isErrorBannerDismissed: false,
+  dismissErrorBanner: () => set({ isErrorBannerDismissed: true }),
   activeLine: null,
   activeColumn: null,
   errorLine: null,
@@ -137,9 +157,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       isExecuting: true,
       status: 'executing',
       error: null,
+      isErrorBannerDismissed: false,
       errorLine: null,
       activeLine: null,
-      activeColumn: null
+      activeColumn: null,
+      isTraceStale: false
     });
 
     activeBridge = new WorkerBridge({ defaultTimeoutMs: 3000 });
@@ -176,7 +198,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           isExecuting: false,
           status: 'ready',
           session,
+          lastExecutedCode: sourceCode,
+          isTraceStale: false,
           error: null,
+          isErrorBannerDismissed: false,
           errorLine: null
         });
       } else {
@@ -185,7 +210,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           isExecuting: false,
           status: 'error',
           session,
+          lastExecutedCode: sourceCode,
+          isTraceStale: false,
           error: result.error ?? null,
+          isErrorBannerDismissed: false,
           errorLine: errLine
         });
       }
@@ -194,6 +222,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         isExecuting: false,
         status: 'error',
         session: null,
+        lastExecutedCode: sourceCode,
+        isTraceStale: false,
+        isErrorBannerDismissed: false,
         error: {
           name: err?.name || 'ExecutionError',
           category: 'RUNTIME_GENERAL',
@@ -235,6 +266,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       isExecuting: false,
       status: 'idle',
       session: null,
+      lastExecutedCode: null,
+      isTraceStale: false,
       playbackState: null,
       currentStep: 0,
       totalSteps: 0,
@@ -244,6 +277,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeLine: null,
       activeColumn: null,
       error: null,
+      isErrorBannerDismissed: false,
       errorLine: null,
       selectedHeapId: null
     });
@@ -290,9 +324,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set({ speedMs });
   },
 
-  loadExample: (code: string) => {
+  loadExample: (code: string, exampleId?: string) => {
     const { resetExecution } = get();
     resetExecution();
-    set({ sourceCode: code });
+    set({
+      sourceCode: code,
+      activeExampleId: exampleId ?? resolveExampleId(code),
+      lastExecutedCode: null,
+      isTraceStale: false
+    });
   }
 }));

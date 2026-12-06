@@ -109,6 +109,7 @@ export const ConsoleView: React.FC = () => {
         {/* Search & Copy */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div
+            className="cf-search-box"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -242,7 +243,7 @@ export const ConsoleView: React.FC = () => {
                 padding: '8px 12px',
                 borderRadius: '8px',
                 backgroundColor: index % 2 === 0 ? 'var(--bg-panel)' : 'transparent',
-                borderLeft: '2px solid var(--accent-emerald)'
+                border: '1px solid var(--border-subtle)'
               }}
             >
               <button

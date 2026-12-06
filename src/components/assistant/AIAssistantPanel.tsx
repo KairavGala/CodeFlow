@@ -7,6 +7,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useAiStore } from '../../store/aiStore.js';
+import { useOnboardingStore } from '../../store/onboardingStore.js';
 import { ContextIndicator } from './ContextIndicator.js';
 import { ExplanationMessage } from './ExplanationMessage.js';
 import { QuickActions } from './QuickActions.js';
@@ -31,7 +32,45 @@ export const AIAssistantPanel: React.FC = () => {
 
   const [inputVal, setInputVal] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [cloudStatus, setCloudStatus] = useState<'unknown' | 'ready' | 'unconfigured'>('unknown');
+  const isOnboardingOpen = useOnboardingStore((s) => s.isOnboardingOpen);
+  const isShortcutsOpen = useOnboardingStore((s) => s.isShortcutsOpen);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Check Gemini API health once when opened without triggering any LLM generation (F25)
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined' || typeof fetch !== 'function') return;
+    let cancelled = false;
+    fetch('/api/ai/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || typeof data.configured !== 'boolean') return;
+        setCloudStatus(data.configured ? 'ready' : 'unconfigured');
+      })
+      .catch(() => {
+        if (!cancelled) setCloudStatus('unconfigured');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  // Escape closes the AI Tutor drawer and restores focus to its toggle button (F9)
+  useEffect(() => {
+    if (!isOpen || isOnboardingOpen || isShortcutsOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        togglePanel();
+        window.requestAnimationFrame(() => {
+          const trigger = document.querySelector<HTMLElement>('[aria-controls="ai-tutor-drawer"]');
+          trigger?.focus();
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isOnboardingOpen, isShortcutsOpen, togglePanel]);
 
   useEffect(() => {
     if (!isLoading) {
@@ -275,7 +314,21 @@ export const AIAssistantPanel: React.FC = () => {
           onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
         />
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              color: cloudStatus === 'ready' ? 'var(--text-secondary)' : 'var(--text-muted)'
+            }}
+          >
+            {cloudStatus === 'ready'
+              ? 'Local instant · Gemini ready'
+              : cloudStatus === 'unconfigured'
+              ? 'Local ready · Cloud key not set'
+              : 'Offline-first local tutor'}
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
           <button
             type="submit"
             disabled={isLoading || !inputVal.trim()}
@@ -328,6 +381,7 @@ export const AIAssistantPanel: React.FC = () => {
             <Sparkles size={12} strokeWidth={1.5} />
             <span>Ask Gemini</span>
           </button>
+          </div>
         </div>
       </form>
     </div>

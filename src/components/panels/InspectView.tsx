@@ -21,13 +21,14 @@ export const InspectView: React.FC = () => {
   const [layoutMode, setLayoutMode] = useState<'columns' | 'tabs'>('columns');
 
   const scopeCount = Object.keys(currentSnapshot?.environments || {}).length;
-  const stackCount = (currentSnapshot?.callStack?.length || 0) + 1;
+  const stackCount = currentSnapshot?.callStack?.length || 0;
   const heapCount = Object.keys(currentSnapshot?.heap || {}).length;
 
   return (
     <div className="panel-container" style={{ height: '100%', width: '100%' }}>
       {/* Inspector Top Bar */}
       <div
+        className="inspect-toolbar"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -36,13 +37,20 @@ export const InspectView: React.FC = () => {
           borderBottom: '1px solid var(--border-subtle)',
           backgroundColor: 'var(--bg-panel-header)',
           flexShrink: 0,
-          gap: '12px'
+          gap: '8px',
+          flexWrap: 'wrap'
         }}
       >
         {/* Tab Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto' }}>
+        <div
+          role="tablist"
+          aria-label="Inspect runtime panels"
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', minWidth: 0, flexWrap: 'wrap' }}
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={layoutMode === 'tabs' && activeTab === 'scopes'}
             onClick={() => {
               setActiveTab('scopes');
               setLayoutMode('tabs');
@@ -63,6 +71,8 @@ export const InspectView: React.FC = () => {
 
           <button
             type="button"
+            role="tab"
+            aria-selected={layoutMode === 'tabs' && activeTab === 'stack'}
             onClick={() => {
               setActiveTab('stack');
               setLayoutMode('tabs');
@@ -83,6 +93,8 @@ export const InspectView: React.FC = () => {
 
           <button
             type="button"
+            role="tab"
+            aria-selected={layoutMode === 'tabs' && activeTab === 'heap'}
             onClick={() => {
               setActiveTab('heap');
               setLayoutMode('tabs');
@@ -105,6 +117,7 @@ export const InspectView: React.FC = () => {
         {/* Layout Mode Toggle */}
         <button
           type="button"
+          aria-pressed={layoutMode === 'columns'}
           onClick={() => setLayoutMode(layoutMode === 'columns' ? 'tabs' : 'columns')}
           title={layoutMode === 'columns' ? 'Switch to single tab view' : 'Switch to 3-column view'}
           className="cf-btn"

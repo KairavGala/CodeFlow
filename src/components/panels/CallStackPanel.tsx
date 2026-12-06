@@ -9,9 +9,13 @@ import React from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { Layers2, MapPin, Terminal } from 'lucide-react';
 
-export const CallStackPanel: React.FC = () => {
+export interface CallStackPanelProps {
+  callStackOverride?: NonNullable<ReturnType<typeof useWorkspaceStore.getState>['currentSnapshot']>['callStack'];
+}
+
+export const CallStackPanel: React.FC<CallStackPanelProps> = ({ callStackOverride }) => {
   const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
-  const callStack = currentSnapshot?.callStack || [];
+  const callStack = callStackOverride ?? currentSnapshot?.callStack ?? [];
 
   return (
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
@@ -21,7 +25,9 @@ export const CallStackPanel: React.FC = () => {
           <span style={{ color: 'var(--text-primary)' }}>Call stack</span>
         </div>
         <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-          Depth {callStack.length + 1}
+          {callStack.length === 0
+            ? 'Global frame'
+            : `${callStack.length} ${callStack.length === 1 ? 'frame' : 'frames'} (depth ${callStack.length})`}
         </span>
       </div>
 

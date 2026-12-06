@@ -6,8 +6,9 @@
  * Keyboard accessible and skippable.
  */
 
-import React, { useEffect } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
+import { useModalFocusTrap } from '../../utils/useModalFocusTrap.js';
 import {
   Code2,
   Play,
@@ -42,12 +43,12 @@ const STEPS: StepContent[] = [
   },
   {
     title: 'Execute deterministically',
-    subtitle: 'Isolated Web Worker sandbox',
+    subtitle: 'Isolated browser worker',
     description:
-      'Click Execute (or press Ctrl+Enter) to interpret your program inside CodeFlow’s sandboxed AST worker without eval().',
+      'Click Execute (or press Ctrl+Enter) to trace every variable, branch, loop, and function call safely inside an isolated background worker.',
     icon: <Play size={24} strokeWidth={1.5} color="#38bdf8" />,
     accent: '#38bdf8',
-    tip: 'Resource guards protect against infinite loops (10k steps) and deep recursion (50 frames).'
+    tip: 'Built-in limits protect against infinite loops (10k steps) and deep recursion (50 frames).'
   },
   {
     title: 'Step backward and forward',
@@ -87,30 +88,34 @@ const STEPS: StepContent[] = [
   }
 ];
 
-export const OnboardingModal: React.FC = () => {
-  const isOpen = useOnboardingStore((s) => s.isOnboardingOpen);
-  const currentStep = useOnboardingStore((s) => s.currentStep);
+export interface OnboardingModalProps {
+  isOpenOverride?: boolean;
+  currentStepOverride?: number;
+}
+
+export const OnboardingModal: React.FC<OnboardingModalProps> = ({
+  isOpenOverride,
+  currentStepOverride
+}) => {
+  const storeIsOpen = useOnboardingStore((s) => s.isOnboardingOpen);
+  const storeStep = useOnboardingStore((s) => s.currentStep);
+  const isOpen = isOpenOverride !== undefined ? isOpenOverride : storeIsOpen;
+  const currentStep = currentStepOverride !== undefined ? currentStepOverride : storeStep;
   const nextStep = useOnboardingStore((s) => s.nextStep);
   const prevStep = useOnboardingStore((s) => s.prevStep);
   const skipOnboarding = useOnboardingStore((s) => s.skipOnboarding);
   const completeOnboarding = useOnboardingStore((s) => s.completeOnboarding);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  const handleArrowNav = useCallback(
+    (dir: 'prev' | 'next') => {
+      if (dir === 'next') nextStep();
+      else prevStep();
+    },
+    [nextStep, prevStep]
+  );
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        skipOnboarding();
-      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
-        nextStep();
-      } else if (e.key === 'ArrowLeft') {
-        prevStep();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, nextStep, prevStep, skipOnboarding]);
+  useModalFocusTrap(isOpen, dialogRef, skipOnboarding, handleArrowNav);
 
   if (!isOpen) return null;
 
@@ -123,11 +128,16 @@ export const OnboardingModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) skipOnboarding();
       }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Welcome walkthrough"
     >
-      <div className="modal-content" style={{ maxWidth: '580px' }}>
+      <div
+        ref={dialogRef}
+        className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Welcome walkthrough"
+        tabIndex={-1}
+        style={{ maxWidth: '580px' }}
+      >
         {/* Header */}
         <div
           style={{
@@ -250,7 +260,28 @@ export const OnboardingModal: React.FC = () => {
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {!isLast && (
+              <button
+                type="button"
+                onClick={skipOnboarding}
+                className="cf-btn"
+                style={{
+                  height: '32px',
+                  backgroundColor: 'transparent',
+                  color: 'var(--text-muted)',
+                  border: '1px solid transparent',
+                  borderRadius: '8px',
+                  padding: '0 10px',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  cursor: 'pointer'
+                }}
+              >
+                Skip
+              </button>
+            )}
+
             {currentStep > 0 && (
               <button
                 type="button"

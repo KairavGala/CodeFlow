@@ -8,7 +8,7 @@
 import React from 'react';
 import { VisualFunctionFrame, VisualRecursionNode } from '../../visualisation/types.js';
 import { formatRuntimeValue } from '../../utils/formatTelemetry.js';
-import { Layers, ArrowDown, CornerDownLeft, GitPullRequest, GitMerge } from 'lucide-react';
+import { Layers, ArrowUp, CornerDownLeft, GitPullRequest, GitMerge } from 'lucide-react';
 
 interface FunctionVisualiserProps {
   callStack: VisualFunctionFrame[];
@@ -92,14 +92,14 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
         )}
       </div>
 
-      {/* 2. Call Stack Frames */}
+      {/* 2. Call Stack Frames (active top-first, consistent with CallStackPanel F2) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-          Active call frames
+          Active call frames (top first)
         </div>
 
-        {callStack.map((frame, index) => {
-          const isTop = index === callStack.length - 1;
+        {[...callStack].reverse().map((frame, index, reversedFrames) => {
+          const isTop = index === 0;
           const localsCount = Object.keys(frame.localVariables).length;
 
           return (
@@ -130,6 +130,7 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
                     >
                       {frame.functionName}()
                     </span>
+                    {isTop && <span className="badge badge-purple">Active</span>}
                   </div>
 
                   {frame.callSiteLine && (
@@ -191,9 +192,9 @@ export const FunctionVisualiser: React.FC<FunctionVisualiserProps> = ({
                 )}
               </div>
 
-              {index < callStack.length - 1 && (
+              {index < reversedFrames.length - 1 && (
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <ArrowDown size={14} strokeWidth={1.5} color="var(--text-muted)" />
+                  <ArrowUp size={14} strokeWidth={1.5} color="var(--text-muted)" aria-hidden="true" />
                 </div>
               )}
             </React.Fragment>

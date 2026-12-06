@@ -103,6 +103,7 @@ export const HeapPanel: React.FC = () => {
                 {/* Header */}
                 <button
                   type="button"
+                  aria-expanded={!isCollapsed}
                   onClick={() => toggleEntity(entity.id)}
                   style={{
                     width: '100%',
@@ -129,7 +130,7 @@ export const HeapPanel: React.FC = () => {
                     <Box
                       size={13}
                       strokeWidth={1.5}
-                      color={entity.type === 'array' ? 'var(--accent-cyan)' : 'var(--accent-amber)'}
+                      color="var(--accent-amber)"
                     />
                     <span
                       style={{
@@ -141,7 +142,7 @@ export const HeapPanel: React.FC = () => {
                     >
                       @{entity.id}
                     </span>
-                    <span className={`badge badge-${entity.type === 'array' ? 'cyan' : 'amber'}`}>
+                    <span className="badge badge-amber">
                       {entity.type === 'array' ? 'Array' : 'Object'}
                     </span>
                   </div>
@@ -291,7 +292,7 @@ function renderHeapValue(value: any, setSelectedHeapId: (id: string | null) => v
         type="button"
         onClick={() => setSelectedHeapId(value.__ref)}
         title={`Inspect heap entity @${value.__ref}`}
-        className="badge badge-purple cf-btn"
+        className="badge badge-amber cf-btn"
         style={{ cursor: 'pointer' }}
       >
         <Box size={11} strokeWidth={1.5} />

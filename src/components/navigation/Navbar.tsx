@@ -22,13 +22,28 @@ import {
   Keyboard,
   HelpCircle,
   Code2,
-  Layers,
-  Terminal
+  SearchCode,
+  Terminal,
+  Edit3
 } from 'lucide-react';
 
-export const Navbar: React.FC = () => {
+export interface NavbarProps {
+  isTraceStaleOverride?: boolean;
+  activeExampleIdOverride?: string;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({
+  isTraceStaleOverride,
+  activeExampleIdOverride
+}) => {
   const isExecuting = useWorkspaceStore((s) => s.isExecuting);
   const status = useWorkspaceStore((s) => s.status);
+  const storeIsTraceStale = useWorkspaceStore((s) => s.isTraceStale);
+  const storeActiveExampleId = useWorkspaceStore((s) => s.activeExampleId);
+  const isTraceStale =
+    isTraceStaleOverride !== undefined ? isTraceStaleOverride : storeIsTraceStale;
+  const activeExampleId =
+    activeExampleIdOverride !== undefined ? activeExampleIdOverride : storeActiveExampleId;
   const totalSteps = useWorkspaceStore((s) => s.totalSteps);
   const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const error = useWorkspaceStore((s) => s.error);
@@ -51,22 +66,22 @@ export const Navbar: React.FC = () => {
   return (
     <header
       data-testid="navbar"
+      className="cf-navbar"
       style={{
-        height: '48px',
         minHeight: '48px',
         backgroundColor: 'var(--bg-deepest)',
         borderBottom: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 16px',
+        padding: '6px 16px',
         userSelect: 'none',
-        gap: '12px',
-        overflow: 'hidden'
+        gap: '10px',
+        flexWrap: 'wrap'
       }}
     >
       {/* Left: Flat Brand Mark & Example Selector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flexShrink: 1 }}>
+      <div className="navbar-left" style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flexShrink: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           <div
             aria-hidden="true"
@@ -94,6 +109,7 @@ export const Navbar: React.FC = () => {
             </svg>
           </div>
           <span
+            className="navbar-brand-text"
             style={{
               fontWeight: 600,
               fontSize: '15px',
@@ -105,9 +121,9 @@ export const Navbar: React.FC = () => {
           </span>
         </div>
 
-        {/* Example Program Selector */}
+        {/* Example Program Selector (F8, F10) */}
         <div
-          className="hide-on-mobile"
+          className="navbar-example-picker"
           style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flexShrink: 1 }}
         >
           <span
@@ -122,26 +138,27 @@ export const Navbar: React.FC = () => {
               whiteSpace: 'nowrap'
             }}
           >
-            <BookOpen size={14} strokeWidth={1.5} color="currentColor" />
+            <BookOpen size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span>Examples</span>
           </span>
           <select
             aria-label="Example programs"
+            className="cf-select navbar-examples-select"
+            value={activeExampleId}
             onChange={(e) => {
               const selected = EXAMPLE_PROGRAMS.find((p) => p.id === e.target.value);
-              if (selected) loadExample(selected.code);
+              if (selected) loadExample(selected.code, selected.id);
             }}
-            defaultValue="pointer-aliasing"
             style={{
               backgroundColor: 'var(--bg-panel)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '8px',
-              padding: '0 8px',
+              padding: '0 26px 0 8px',
               color: 'var(--text-primary)',
               fontSize: '12px',
-              width: '180px',
-              minWidth: '132px',
-              maxWidth: '180px',
+              width: 'min(220px, 34vw)',
+              minWidth: '120px',
+              maxWidth: '220px',
               height: '32px',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
@@ -155,13 +172,18 @@ export const Navbar: React.FC = () => {
                 {prog.title}
               </option>
             ))}
+            <option value="custom" disabled>
+              Custom code
+            </option>
           </select>
         </div>
       </div>
 
       {/* Center: Workspace Mode Tabs */}
       <nav
+        role="tablist"
         aria-label="Workspace views"
+        className="navbar-tabs"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -175,45 +197,57 @@ export const Navbar: React.FC = () => {
       >
         <button
           type="button"
+          role="tab"
+          aria-selected={workspaceView === 'code'}
+          aria-label="Code view"
           onClick={() => setWorkspaceView('code')}
           title="Code view: Editor & studio split (Alt+1)"
           className="cf-btn"
           style={navTabStyle(workspaceView === 'code')}
         >
-          <Code2 size={14} strokeWidth={1.5} />
+          <Code2 size={14} strokeWidth={1.5} aria-hidden="true" />
           <span className="navbar-mode-text">Code</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={isVisualiseActive}
+          aria-label="Visualise view"
           onClick={() => setWorkspaceView('visualise')}
           title="Visualise view: Full-width Execution Studio (Alt+2)"
           className="cf-btn"
           style={navTabStyle(isVisualiseActive)}
         >
-          <Activity size={14} strokeWidth={1.5} />
+          <Activity size={14} strokeWidth={1.5} aria-hidden="true" />
           <span className="navbar-mode-text">Visualise</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={isInspectActive}
+          aria-label="Inspect view"
           onClick={() => setWorkspaceView('inspect')}
           title="Inspect view: Scopes, Call Stack & Heap (Alt+3)"
           className="cf-btn"
           style={navTabStyle(isInspectActive)}
         >
-          <Layers size={14} strokeWidth={1.5} />
+          <SearchCode size={14} strokeWidth={1.5} aria-hidden="true" />
           <span className="navbar-mode-text">Inspect</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={workspaceView === 'console'}
+          aria-label="Console view"
           onClick={() => setWorkspaceView('console')}
           title="Console view: Output terminal (Alt+4)"
           className="cf-btn"
           style={navTabStyle(workspaceView === 'console')}
         >
-          <Terminal size={14} strokeWidth={1.5} />
+          <Terminal size={14} strokeWidth={1.5} aria-hidden="true" />
           <span className="navbar-mode-text">Console</span>
           {logCount > 0 && (
             <span
@@ -232,8 +266,8 @@ export const Navbar: React.FC = () => {
       </nav>
 
       {/* Right: Execution Status & Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-        {/* Status Indicator */}
+      <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        {/* Status Indicator (F14) */}
         {isExecuting && (
           <div className="badge badge-cyan navbar-status-badge" style={{ gap: '6px' }}>
             <Loader2 size={12} strokeWidth={1.75} className="animate-spin" />
@@ -241,7 +275,18 @@ export const Navbar: React.FC = () => {
           </div>
         )}
 
-        {!isExecuting && status === 'ready' && (
+        {!isExecuting && isTraceStale && (
+          <div
+            className="badge badge-amber navbar-status-badge"
+            title="Code has changed since the last execution. Click Execute to refresh the trace."
+            style={{ gap: '6px' }}
+          >
+            <Edit3 size={12} strokeWidth={1.75} aria-hidden="true" />
+            <span>Modified</span>
+          </div>
+        )}
+
+        {!isExecuting && !isTraceStale && status === 'ready' && (
           <div
             className="badge badge-emerald navbar-status-badge hide-on-tablet"
             style={{ gap: '6px' }}
@@ -251,7 +296,7 @@ export const Navbar: React.FC = () => {
           </div>
         )}
 
-        {!isExecuting && status === 'error' && (
+        {!isExecuting && !isTraceStale && status === 'error' && (
           <div
             className="badge badge-rose navbar-status-badge hide-on-tablet"
             style={{ gap: '6px' }}
@@ -280,6 +325,8 @@ export const Navbar: React.FC = () => {
           type="button"
           onClick={() => runExecution()}
           disabled={isExecuting}
+          aria-label={isExecuting ? 'Executing code' : 'Execute code'}
+          title="Execute code (Ctrl+Enter)"
           className="cf-btn"
           style={{
             display: 'flex',
@@ -312,6 +359,7 @@ export const Navbar: React.FC = () => {
         <button
           type="button"
           onClick={() => resetExecution()}
+          aria-label="Reset workspace"
           title="Reset workspace (Ctrl+Shift+R)"
           className="cf-btn"
           style={{
@@ -348,6 +396,10 @@ export const Navbar: React.FC = () => {
         <button
           type="button"
           onClick={() => toggleAiPanel()}
+          aria-label={isAiOpen ? 'Hide AI Tutor' : 'Show AI Tutor'}
+          aria-pressed={isAiOpen}
+          aria-expanded={isAiOpen}
+          aria-controls="ai-tutor-drawer"
           title={isAiOpen ? 'Hide AI Tutor (Ctrl+I)' : 'Show AI Tutor (Ctrl+I)'}
           className="cf-btn"
           style={{

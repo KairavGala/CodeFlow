@@ -8,27 +8,83 @@
 import React, { useRef } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { formatTelemetryText } from '../../utils/formatTelemetry.js';
+import { getEventSemanticDotColor, SEMANTIC_TOKENS } from '../../styles/semanticTokens.js';
 import { Activity, Clock } from 'lucide-react';
 
-export const Timeline: React.FC = () => {
-  const session = useWorkspaceStore((s) => s.session);
-  const currentStep = useWorkspaceStore((s) => s.currentStep);
-  const totalSteps = useWorkspaceStore((s) => s.totalSteps);
+/**
+ * Maps a 0-based step index onto a 0..100% horizontal timeline coordinate (F22),
+ * ensuring the progress fill aligns identically with the active event marker.
+ */
+export function calculateTimelinePositionPercent(stepIndex: number, totalSteps: number): number {
+  if (totalSteps <= 0) return 0;
+  if (totalSteps === 1) return 100;
+  const clamped = Math.max(0, Math.min(totalSteps - 1, stepIndex));
+  return (clamped / (totalSteps - 1)) * 100;
+}
+
+export interface TimelineProps {
+  sessionOverride?: ReturnType<typeof useWorkspaceStore.getState>['session'];
+  currentStepOverride?: number;
+  totalStepsOverride?: number;
+}
+
+export const Timeline: React.FC<TimelineProps> = ({
+  sessionOverride,
+  currentStepOverride,
+  totalStepsOverride
+}) => {
+  const storeSession = useWorkspaceStore((s) => s.session);
+  const storeCurrentStep = useWorkspaceStore((s) => s.currentStep);
+  const storeTotalSteps = useWorkspaceStore((s) => s.totalSteps);
   const jumpToStep = useWorkspaceStore((s) => s.jumpToStep);
+
+  const session = sessionOverride !== undefined ? sessionOverride : storeSession;
+  const currentStep = currentStepOverride !== undefined ? currentStepOverride : storeCurrentStep;
+  const totalSteps = totalStepsOverride !== undefined ? totalStepsOverride : storeTotalSteps;
 
   const trackRef = useRef<HTMLDivElement>(null);
 
   const timeline = session?.timeline || [];
   const hasSteps = totalSteps > 0;
-  const progressPercent = hasSteps ? ((currentStep + 1) / totalSteps) * 100 : 0;
+  const activePct = calculateTimelinePositionPercent(currentStep, totalSteps);
 
-  const handleTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const scrubToClientX = (clientX: number) => {
     if (!trackRef.current || !hasSteps) return;
     const rect = trackRef.current.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
+    if (rect.width <= 0) return;
+    const clickX = clientX - rect.left;
     const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    const targetStep = Math.min(totalSteps - 1, Math.floor(ratio * totalSteps));
-    jumpToStep(targetStep);
+    const targetStep =
+      totalSteps > 1 ? Math.round(ratio * (totalSteps - 1)) : 0;
+    jumpToStep(Math.max(0, Math.min(totalSteps - 1, targetStep)));
+  };
+
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!hasSteps) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    scrubToClientX(e.clientX);
+  };
+
+  const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!hasSteps || (e.buttons & 1) === 0) return;
+    scrubToClientX(e.clientX);
+  };
+
+  const handleTrackKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!hasSteps) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      jumpToStep(Math.min(totalSteps - 1, currentStep + 1));
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      jumpToStep(Math.max(0, currentStep - 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      jumpToStep(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      jumpToStep(totalSteps - 1);
+    }
   };
 
   return (
@@ -39,7 +95,7 @@ export const Timeline: React.FC = () => {
           <span style={{ color: 'var(--text-primary)' }}>Execution timeline</span>
         </div>
         <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-          {hasSteps ? `${currentStep + 1} / ${totalSteps} (${Math.round(progressPercent)}%)` : '0 / 0'}
+          {hasSteps ? `${currentStep + 1} / ${totalSteps}` : '0 / 0'}
         </span>
       </div>
 
@@ -69,10 +125,19 @@ export const Timeline: React.FC = () => {
           </div>
         ) : (
           <>
-            {/* Interactive Timeline Track */}
+            {/* Interactive Accessible Timeline Slider Track (F13, F22) */}
             <div
               ref={trackRef}
-              onClick={handleTrackClick}
+              role="slider"
+              tabIndex={0}
+              aria-label="Execution timeline scrubber"
+              aria-valuemin={1}
+              aria-valuemax={Math.max(1, totalSteps)}
+              aria-valuenow={currentStep + 1}
+              aria-valuetext={`Step ${currentStep + 1} of ${totalSteps}`}
+              onPointerDown={handleTrackPointerDown}
+              onPointerMove={handleTrackPointerMove}
+              onKeyDown={handleTrackKeyDown}
               style={{
                 position: 'relative',
                 height: '20px',
@@ -82,20 +147,20 @@ export const Timeline: React.FC = () => {
                 cursor: 'pointer',
                 overflow: 'hidden',
                 display: 'flex',
-                alignItems: 'center'
+                alignItems: 'center',
+                touchAction: 'none'
               }}
-              title="Click anywhere to jump to step"
+              title="Click, drag, or use arrow keys to scrub execution steps"
             >
-              {/* Progress Fill */}
+              {/* Single Aligned Progress Fill */}
               <div
                 style={{
                   position: 'absolute',
                   top: 0,
                   left: 0,
                   bottom: 0,
-                  width: `${progressPercent}%`,
+                  width: `${activePct}%`,
                   backgroundColor: 'rgba(56, 189, 248, 0.16)',
-                  borderRight: '2px solid var(--accent-cyan)',
                   transition: 'width 60ms var(--ease-out)'
                 }}
               />
@@ -103,7 +168,7 @@ export const Timeline: React.FC = () => {
               {/* Event Step Markers */}
               {timeline.length <= 150 ? (
                 timeline.map((evt, idx) => {
-                  const leftPct = (idx / (totalSteps - 1 || 1)) * 100;
+                  const leftPct = calculateTimelinePositionPercent(idx, totalSteps);
                   const isCurrent = idx === currentStep;
 
                   return (
@@ -114,7 +179,7 @@ export const Timeline: React.FC = () => {
                         left: `${leftPct}%`,
                         width: isCurrent ? '3px' : '2px',
                         height: isCurrent ? '100%' : '60%',
-                        backgroundColor: isCurrent ? '#ededed' : getEventColor(evt.type),
+                        backgroundColor: isCurrent ? '#ededed' : getEventSemanticDotColor(evt.type),
                         transform: 'translateX(-50%)',
                         zIndex: isCurrent ? 5 : 2,
                         borderRadius: '1px'
@@ -127,7 +192,7 @@ export const Timeline: React.FC = () => {
                 <div
                   style={{
                     position: 'absolute',
-                    left: `${progressPercent}%`,
+                    left: `${activePct}%`,
                     width: '3px',
                     height: '100%',
                     backgroundColor: '#ededed',
@@ -152,10 +217,10 @@ export const Timeline: React.FC = () => {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 {[
-                  { label: 'Variables', color: '#38bdf8' },
-                  { label: 'Functions', color: '#a78bfa' },
-                  { label: 'Heap', color: '#e5a93b' },
-                  { label: 'Console', color: '#4cc38a' }
+                  { label: 'Variables', color: SEMANTIC_TOKENS.variable.dot },
+                  { label: 'Functions', color: SEMANTIC_TOKENS.function.dot },
+                  { label: 'Heap', color: SEMANTIC_TOKENS.heap.dot },
+                  { label: 'Console', color: SEMANTIC_TOKENS.console.dot }
                 ].map((item) => (
                   <span key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: item.color }} />
@@ -163,10 +228,6 @@ export const Timeline: React.FC = () => {
                   </span>
                 ))}
               </div>
-
-              <span className="tabular-nums" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                Step {currentStep + 1} of {totalSteps}
-              </span>
             </div>
           </>
         )}
@@ -174,27 +235,3 @@ export const Timeline: React.FC = () => {
     </div>
   );
 };
-
-function getEventColor(type: string): string {
-  switch (type) {
-    case 'variable_declare':
-    case 'variable_init':
-    case 'variable_reassign':
-      return '#38bdf8';
-    case 'function_call':
-    case 'function_return':
-    case 'scope_enter':
-    case 'scope_exit':
-      return '#a78bfa';
-    case 'heap_allocate':
-    case 'property_change':
-    case 'element_change':
-      return '#e5a93b';
-    case 'console_output':
-      return '#4cc38a';
-    case 'runtime_error':
-      return '#e5484d';
-    default:
-      return '#85858b';
-  }
-}

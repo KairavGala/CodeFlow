@@ -4,8 +4,9 @@
  * Accessible keyboard shortcut reference. Triggered with '?' or via the navbar.
  */
 
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
+import { useModalFocusTrap } from '../../utils/useModalFocusTrap.js';
 import { Keyboard, X } from 'lucide-react';
 
 interface ShortcutGroup {
@@ -40,7 +41,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keyCombo: ['?'], description: 'Toggle keyboard shortcuts' },
       { keyCombo: ['Ctrl', 'I'], description: 'Toggle AI Tutor drawer' },
-      { keyCombo: ['Esc'], description: 'Close active dialog' }
+      { keyCombo: ['Esc'], description: 'Close active dialog or AI Tutor drawer' }
     ]
   }
 ];
@@ -48,19 +49,9 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
 export const KeyboardShortcutsModal: React.FC = () => {
   const isOpen = useOnboardingStore((s) => s.isShortcutsOpen);
   const close = useOnboardingStore((s) => s.closeShortcuts);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        close();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, close]);
+  useModalFocusTrap(isOpen, dialogRef, close);
 
   if (!isOpen) return null;
 
@@ -70,12 +61,14 @@ export const KeyboardShortcutsModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Keyboard Shortcuts"
     >
       <div
+        ref={dialogRef}
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard Shortcuts"
+        tabIndex={-1}
         style={{
           maxWidth: '720px',
           maxHeight: '90vh'

@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { VisualExecutionMap } from '../../visualisation/types.js';
+import { SEMANTIC_TOKENS, SemanticToken } from '../../styles/semanticTokens.js';
 import { Compass, Play, CheckCircle2 } from 'lucide-react';
 
 interface ExecutionMapProps {
@@ -14,13 +15,13 @@ interface ExecutionMapProps {
   onJumpToStep?: (step: number) => void;
 }
 
-const CATEGORY_STYLES: Record<string, { dot: string; label: string; border: string; bg: string }> = {
-  control: { dot: '#38bdf8', label: '#7dd3fc', border: 'rgba(56, 189, 248, 0.25)', bg: 'rgba(56, 189, 248, 0.05)' },
-  variable: { dot: '#4cc38a', label: '#6ee7b7', border: 'rgba(76, 195, 138, 0.25)', bg: 'rgba(76, 195, 138, 0.05)' },
-  function: { dot: '#a78bfa', label: '#c4b5fd', border: 'rgba(167, 139, 250, 0.25)', bg: 'rgba(167, 139, 250, 0.05)' },
-  loop: { dot: '#e5a93b', label: '#f3c669', border: 'rgba(229, 169, 59, 0.25)', bg: 'rgba(229, 169, 59, 0.05)' },
-  output: { dot: '#22d3ee', label: '#67e8f9', border: 'rgba(34, 211, 238, 0.25)', bg: 'rgba(34, 211, 238, 0.05)' },
-  error: { dot: '#e5484d', label: '#f8898c', border: 'rgba(229, 72, 77, 0.35)', bg: 'rgba(229, 72, 77, 0.08)' }
+const CATEGORY_STYLES: Record<string, SemanticToken> = {
+  control: SEMANTIC_TOKENS.control,
+  variable: SEMANTIC_TOKENS.variable,
+  function: SEMANTIC_TOKENS.function,
+  loop: SEMANTIC_TOKENS.loop,
+  output: SEMANTIC_TOKENS.console,
+  error: SEMANTIC_TOKENS.error
 };
 
 export const ExecutionMap: React.FC<ExecutionMapProps> = ({ map, onJumpToStep }) => {
@@ -87,12 +88,13 @@ export const ExecutionMap: React.FC<ExecutionMapProps> = ({ map, onJumpToStep })
         </div>
 
         {/* Category Legend */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11px', color: 'var(--text-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11px', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
           {[
-            { label: 'Control', color: CATEGORY_STYLES.control.dot },
             { label: 'Variable', color: CATEGORY_STYLES.variable.dot },
             { label: 'Function', color: CATEGORY_STYLES.function.dot },
-            { label: 'Loop', color: CATEGORY_STYLES.loop.dot }
+            { label: 'Loop', color: CATEGORY_STYLES.loop.dot },
+            { label: 'Output', color: CATEGORY_STYLES.output.dot },
+            { label: 'Control', color: CATEGORY_STYLES.control.dot }
           ].map((item) => (
             <span key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <span
@@ -141,43 +143,41 @@ export const ExecutionMap: React.FC<ExecutionMapProps> = ({ map, onJumpToStep })
                   : isCompleted
                   ? styleTokens.bg
                   : 'var(--bg-panel)',
-                borderTop: `1px solid ${
+                border: `1px solid ${
                   isCurrent
                     ? 'var(--accent-cyan)'
                     : isCompleted
                     ? styleTokens.border
                     : 'var(--border-subtle)'
                 }`,
-                borderRight: `1px solid ${
-                  isCurrent
-                    ? 'var(--accent-cyan)'
-                    : isCompleted
-                    ? styleTokens.border
-                    : 'var(--border-subtle)'
-                }`,
-                borderBottom: `1px solid ${
-                  isCurrent
-                    ? 'var(--accent-cyan)'
-                    : isCompleted
-                    ? styleTokens.border
-                    : 'var(--border-subtle)'
-                }`,
-                borderLeft: `3px solid ${isCurrent ? 'var(--accent-cyan)' : styleTokens.dot}`,
                 cursor: 'pointer',
                 textAlign: 'left',
                 boxShadow: isCurrent ? 'var(--highlight-top)' : 'none'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                 <span
                   className="tabular-nums"
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
                     fontFamily: 'var(--font-mono)',
                     fontSize: '12px',
                     fontWeight: 500,
-                    color: isCurrent ? 'var(--text-primary)' : styleTokens.label
+                    color: isCurrent ? 'var(--text-primary)' : styleTokens.text
                   }}
                 >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      backgroundColor: isCurrent ? 'var(--accent-cyan)' : styleTokens.dot,
+                      flexShrink: 0
+                    }}
+                  />
                   {node.label}
                 </span>
 

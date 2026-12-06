@@ -30,6 +30,39 @@ import {
 
 export type StudioLens = 'map' | 'decisions' | 'loops' | 'functions' | 'memory';
 
+/**
+ * Resolves the target Execution Studio lens when Auto-lens is active (F3).
+ * Resets back to 'map' when execution resets/changes (session is null) or at program_start.
+ */
+export function resolveAutoLensTarget(
+  hasSession: boolean,
+  eventType: string | null | undefined,
+  currentLens: StudioLens
+): StudioLens {
+  if (!hasSession || eventType === 'program_start') {
+    return 'map';
+  }
+  if (!eventType) return currentLens;
+
+  if (eventType === 'condition_evaluate' || eventType === 'branch_enter') {
+    return 'decisions';
+  }
+  if (eventType === 'loop_iteration') {
+    return 'loops';
+  }
+  if (eventType === 'function_call' || eventType === 'function_return') {
+    return 'functions';
+  }
+  if (
+    eventType === 'heap_allocate' ||
+    eventType === 'property_change' ||
+    eventType === 'element_change'
+  ) {
+    return 'memory';
+  }
+  return currentLens;
+}
+
 interface ExecutionStudioProps {
   isFocusMode?: boolean;
   onToggleFocusMode?: () => void;
@@ -58,24 +91,14 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
     return extractBuiltinHeapOwners(currentSnapshot, visualState.variables);
   }, [currentSnapshot, visualState.variables]);
 
+  // Reset Auto-lens back to the Execution Map whenever execution resets,
+  // an example changes (session -> null), or playback returns to program_start (F3).
   useEffect(() => {
-    if (!autoLens || !visualState.currentEvent) return;
-    const type = visualState.currentEvent.type;
-
-    if (type === 'condition_evaluate' || type === 'branch_enter') {
-      setActiveLens('decisions');
-    } else if (type === 'loop_iteration') {
-      setActiveLens('loops');
-    } else if (type === 'function_call' || type === 'function_return') {
-      setActiveLens('functions');
-    } else if (
-      type === 'heap_allocate' ||
-      type === 'property_change' ||
-      type === 'element_change'
-    ) {
-      setActiveLens('memory');
-    }
-  }, [visualState.currentEvent, autoLens]);
+    if (!autoLens) return;
+    setActiveLens((prev) =>
+      resolveAutoLensTarget(Boolean(session), visualState.currentEvent?.type, prev)
+    );
+  }, [session, visualState.currentEvent, autoLens]);
 
   const LENSES: Array<{ id: StudioLens; label: string; icon: React.ReactNode; badge?: number | string }> = [
     {
@@ -137,13 +160,19 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 1 }}>
+          <div
+            role="tablist"
+            aria-label="Execution Studio lenses"
+            style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 1 }}
+          >
             {LENSES.map((lens) => {
               const isActive = activeLens === lens.id;
               return (
                 <button
                   type="button"
                   key={lens.id}
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => {
                     setActiveLens(lens.id);
                     setAutoLens(false);
@@ -195,6 +224,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
+            aria-pressed={autoLens}
             onClick={() => setAutoLens(!autoLens)}
             title="Auto-switch visualization lens based on executing statement type"
             className="cf-btn"
@@ -230,6 +260,8 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
             <button
               type="button"
               onClick={onToggleFocusMode}
+              aria-label={isFocusMode ? 'Restore standard layout' : 'Maximize Execution Studio'}
+              aria-pressed={isFocusMode}
               title={isFocusMode ? 'Restore standard multi-panel layout' : 'Maximize Execution Studio focus mode'}
               className="cf-btn"
               style={{

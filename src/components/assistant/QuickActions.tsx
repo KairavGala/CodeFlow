@@ -116,7 +116,7 @@ export const QuickActions: React.FC = () => {
           disabled={isLoading}
           title="Explain branch condition"
           className="cf-btn"
-          style={quickBtnStyle('purple', isLoading)}
+          style={quickBtnStyle('emerald', isLoading)}
         >
           <GitBranch size={12} strokeWidth={1.5} />
           <span>Why this branch?</span>
@@ -130,7 +130,7 @@ export const QuickActions: React.FC = () => {
           disabled={isLoading}
           title={`Explain ${currentEvent?.variable || 'variable'} update`}
           className="cf-btn"
-          style={quickBtnStyle('emerald', isLoading)}
+          style={quickBtnStyle('cyan', isLoading)}
         >
           <Variable size={12} strokeWidth={1.5} />
           <span>Variable change</span>
@@ -144,7 +144,7 @@ export const QuickActions: React.FC = () => {
           disabled={isLoading}
           title="Explain active function stack"
           className="cf-btn"
-          style={quickBtnStyle('amber', isLoading)}
+          style={quickBtnStyle('purple', isLoading)}
         >
           <Layers size={12} strokeWidth={1.5} />
           <span>Explain call</span>

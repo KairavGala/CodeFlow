@@ -42,6 +42,15 @@ export const Workspace: React.FC = () => {
   const totalSteps = useWorkspaceStore((s) => s.totalSteps);
   const logCount = currentSnapshot?.consoleOutput?.length || 0;
 
+  // On compact mobile screens (< 768px), start with the bottom drawer collapsed so Editor & Studio remain usable (F23)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      if (useWorkspaceStore.getState().isBottomDrawerOpen) {
+        useWorkspaceStore.getState().toggleBottomDrawer();
+      }
+    }
+  }, []);
+
   // Global Keyboard Shortcuts (Ctrl+Enter, Ctrl+Shift+R, Ctrl+I, Alt+1/2/3/4, ?)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -126,174 +135,193 @@ export const Workspace: React.FC = () => {
       {/* 3. Error Diagnostic Banner (if active) */}
       <ErrorBanner />
 
-      {/* 4. Main Multi-Panel Workspace */}
-      <main
+      {/* 4. Main Multi-Panel Workspace + Dockable AI Tutor Shell */}
+      <div
+        className="workspace-body"
         style={{
           flex: 1,
           minHeight: 0,
           display: 'flex',
-          flexDirection: 'column',
-          padding: '8px',
-          gap: '8px',
+          position: 'relative',
           overflow: 'hidden'
         }}
       >
-        {/* VIEW 1: CODE (Editor + Studio Split with Collapsible Drawer) */}
-        {isCodeView && (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              overflow: 'hidden'
-            }}
-          >
-            {/* Upper Split: Code Editor (44%) + Execution Studio (56%) */}
+        <main
+          className="workspace-main"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '8px',
+            gap: '8px',
+            overflow: 'hidden'
+          }}
+        >
+          {/* VIEW 1: CODE (Editor + Studio Split with Collapsible Drawer) */}
+          {isCodeView && (
             <div
-              className="workspace-code-split"
+              className="workspace-code-column"
               style={{
                 flex: 1,
                 minHeight: 0,
                 display: 'flex',
+                flexDirection: 'column',
                 gap: '8px',
                 overflow: 'hidden'
               }}
             >
+              {/* Upper Split: Code Editor (44%) + Execution Studio (56%) */}
               <div
+                className="workspace-code-split"
                 style={{
-                  flex: '1 1 44%',
-                  minWidth: '280px',
-                  height: '100%',
-                  overflow: 'hidden'
-                }}
-              >
-                <CodeEditor />
-              </div>
-
-              <div
-                style={{
-                  flex: '1 1 56%',
-                  minWidth: '320px',
-                  height: '100%',
-                  overflow: 'hidden'
-                }}
-              >
-                <ExecutionStudio />
-              </div>
-            </div>
-
-            {/* Lower Area: Collapsible Console & Timeline Drawer */}
-            <div
-              style={{
-                flexShrink: 0,
-                backgroundColor: 'var(--bg-panel)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '12px',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column'
-              }}
-            >
-              <button
-                type="button"
-                onClick={toggleBottomDrawer}
-                className="cf-btn"
-                style={{
-                  height: '32px',
-                  width: '100%',
+                  flex: 1,
+                  minHeight: 0,
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0 12px',
-                  backgroundColor: 'var(--bg-panel-header)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  color: 'var(--text-secondary)'
+                  gap: '8px',
+                  overflow: 'hidden'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Terminal size={13} strokeWidth={1.5} color="var(--accent-emerald)" />
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Console</span>
-                    <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                      {logCount} {logCount === 1 ? 'log' : 'logs'}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Activity size={13} strokeWidth={1.5} color="var(--accent-cyan)" />
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Timeline</span>
-                    <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                      {totalSteps > 0 ? `${currentStep + 1}/${totalSteps}` : '0/0'}
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  <span>{isBottomDrawerOpen ? 'Collapse' : 'Expand timeline & console'}</span>
-                  {isBottomDrawerOpen ? (
-                    <ChevronDown size={14} strokeWidth={1.5} />
-                  ) : (
-                    <ChevronUp size={14} strokeWidth={1.5} />
-                  )}
-                </div>
-              </button>
-
-              {isBottomDrawerOpen && (
                 <div
+                  className="workspace-editor-pane"
                   style={{
-                    height: '168px',
-                    display: 'flex',
-                    gap: '8px',
-                    padding: '8px',
-                    borderTop: '1px solid var(--border-subtle)',
-                    backgroundColor: 'var(--bg-canvas)',
+                    flex: '1 1 44%',
+                    minWidth: 0,
+                    height: '100%',
                     overflow: 'hidden'
                   }}
                 >
-                  <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
-                    <ConsolePanel />
-                  </div>
-                  <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
-                    <Timeline />
-                  </div>
+                  <CodeEditor />
                 </div>
-              )}
+
+                <div
+                  className="workspace-studio-pane"
+                  style={{
+                    flex: '1 1 56%',
+                    minWidth: 0,
+                    height: '100%',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <ExecutionStudio />
+                </div>
+              </div>
+
+              {/* Lower Area: Collapsible Console & Timeline Drawer */}
+              <div
+                className="workspace-bottom-drawer"
+                style={{
+                  flexShrink: 0,
+                  backgroundColor: 'var(--bg-panel)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column'
+                }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={isBottomDrawerOpen}
+                  onClick={toggleBottomDrawer}
+                  className="cf-btn"
+                  style={{
+                    height: '32px',
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0 12px',
+                    backgroundColor: 'var(--bg-panel-header)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    color: 'var(--text-secondary)'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Terminal size={13} strokeWidth={1.5} color="var(--accent-emerald)" />
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Console</span>
+                      <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                        {logCount} {logCount === 1 ? 'log' : 'logs'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Activity size={13} strokeWidth={1.5} color="var(--accent-cyan)" />
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Timeline</span>
+                      <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                        {totalSteps > 0 ? `${currentStep + 1}/${totalSteps}` : '0/0'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontWeight: 500, flexShrink: 0 }}>
+                    <span className="hide-on-mobile">{isBottomDrawerOpen ? 'Collapse' : 'Expand timeline & console'}</span>
+                    {isBottomDrawerOpen ? (
+                      <ChevronDown size={14} strokeWidth={1.5} />
+                    ) : (
+                      <ChevronUp size={14} strokeWidth={1.5} />
+                    )}
+                  </div>
+                </button>
+
+                {isBottomDrawerOpen && (
+                  <div
+                    className="workspace-drawer-content"
+                    style={{
+                      height: '168px',
+                      display: 'flex',
+                      gap: '8px',
+                      padding: '8px',
+                      borderTop: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-canvas)',
+                      overflow: 'hidden'
+                    }}
+                  >
+                    <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
+                      <ConsolePanel />
+                    </div>
+                    <div style={{ flex: '1 1 50%', minWidth: 0, height: '100%' }}>
+                      <Timeline />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* VIEW 2: VISUALISE */}
-        {isVisualiseView && (
-          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
-            <ExecutionStudio isFocusMode={true} />
-          </div>
-        )}
+          {/* VIEW 2: VISUALISE */}
+          {isVisualiseView && (
+            <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+              <ExecutionStudio isFocusMode={true} />
+            </div>
+          )}
 
-        {/* VIEW 3: INSPECT */}
-        {isInspectView && (
-          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
-            <InspectView />
-          </div>
-        )}
+          {/* VIEW 3: INSPECT */}
+          {isInspectView && (
+            <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+              <InspectView />
+            </div>
+          )}
 
-        {/* VIEW 4: CONSOLE */}
-        {isConsoleView && (
-          <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
-            <ConsoleView />
-          </div>
-        )}
-      </main>
+          {/* VIEW 4: CONSOLE */}
+          {isConsoleView && (
+            <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
+              <ConsoleView />
+            </div>
+          )}
+        </main>
 
-      {/* Floating Secondary AI Assistant Panel */}
-      {isAiOpen && (
-        <div className="ai-panel-wrapper">
-          <AIAssistantPanel />
-        </div>
-      )}
+        {/* Responsive AI Assistant Drawer: docked >= 1280px, dismissible overlay < 1280px (F9) */}
+        {isAiOpen && (
+          <aside id="ai-tutor-drawer" aria-label="AI Tutor" className="ai-panel-wrapper">
+            <AIAssistantPanel />
+          </aside>
+        )}
+      </div>
 
       {/* Dialogs */}
       <OnboardingModal />

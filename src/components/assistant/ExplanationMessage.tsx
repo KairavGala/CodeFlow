@@ -236,31 +236,34 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
           </div>
 
           {explanation.reasoningSteps && explanation.reasoningSteps.length > 0 && (
-            <div
+            <details
+              className="cf-details"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '8px',
-                padding: '10px 12px'
+                padding: '8px 10px'
               }}
             >
-              <div
+              <summary
+                className="cf-details-summary"
                 style={{
                   fontSize: '11.5px',
                   fontWeight: 500,
                   color: 'var(--text-secondary)',
-                  marginBottom: '6px',
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '6px'
+                  gap: '6px',
+                  listStyle: 'none'
                 }}
               >
                 <Layers size={12} strokeWidth={1.5} />
-                <span>Execution steps</span>
-              </div>
+                <span>Execution steps ({explanation.reasoningSteps.length})</span>
+              </summary>
               <ol
                 style={{
-                  margin: 0,
+                  margin: '8px 0 0 0',
                   paddingLeft: '18px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -275,40 +278,40 @@ export const ExplanationMessage: React.FC<ExplanationMessageProps> = ({ message 
                   </li>
                 ))}
               </ol>
-            </div>
+            </details>
           )}
 
           {explanation.connectionToExecution && (
-            <div
+            <details
+              className="cf-details"
               style={{
                 backgroundColor: 'var(--bg-canvas)',
-                borderTop: '1px solid var(--border-subtle)',
-                borderRight: '1px solid var(--border-subtle)',
-                borderBottom: '1px solid var(--border-subtle)',
-                borderLeft: '2px solid var(--accent-cyan)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: '8px',
-                padding: '8px 12px',
+                padding: '8px 10px',
                 fontSize: '11.5px'
               }}
             >
-              <div
+              <summary
+                className="cf-details-summary"
                 style={{
-                  fontSize: '11px',
+                  fontSize: '11.5px',
                   fontWeight: 500,
-                  color: 'var(--accent-cyan)',
-                  marginBottom: '4px',
+                  color: '#7dd3fc',
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '6px'
+                  gap: '6px',
+                  listStyle: 'none'
                 }}
               >
                 <Cpu size={12} strokeWidth={1.5} />
                 <span>Telemetry link</span>
-              </div>
-              <div style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+              </summary>
+              <div style={{ marginTop: '6px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
                 {formatTelemetryText(explanation.connectionToExecution)}
               </div>
-            </div>
+            </details>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '2px' }}>

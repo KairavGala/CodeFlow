@@ -8,7 +8,7 @@
 import React, { useRef, useEffect } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import { Code2, Play, RotateCcw } from 'lucide-react';
+import { Code2 } from 'lucide-react';
 
 const MonacoEditor: any = Editor;
 
@@ -17,9 +17,7 @@ export const CodeEditor: React.FC = () => {
   const setSourceCode = useWorkspaceStore((s) => s.setSourceCode);
   const activeLine = useWorkspaceStore((s) => s.activeLine);
   const errorLine = useWorkspaceStore((s) => s.errorLine);
-  const isExecuting = useWorkspaceStore((s) => s.isExecuting);
-  const runExecution = useWorkspaceStore((s) => s.runExecution);
-  const resetExecution = useWorkspaceStore((s) => s.resetExecution);
+  const isTraceStale = useWorkspaceStore((s) => s.isTraceStale);
 
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
@@ -33,7 +31,7 @@ export const CodeEditor: React.FC = () => {
       base: 'vs-dark',
       inherit: true,
       rules: [
-        { token: 'comment', foreground: '6f737a' },
+        { token: 'comment', foreground: '8b9099' },
         { token: 'keyword', foreground: '7dd3fc' },
         { token: 'string', foreground: '6ee7b7' },
         { token: 'number', foreground: 'f3c669' },
@@ -45,8 +43,8 @@ export const CodeEditor: React.FC = () => {
         'editor.foreground': '#ededed',
         'editorCursor.foreground': '#38bdf8',
         'editor.lineHighlightBackground': '#202024',
-        'editorLineNumber.foreground': '#606066',
-        'editorLineNumber.activeForeground': '#a1a1a6',
+        'editorLineNumber.foreground': '#85858b',
+        'editorLineNumber.activeForeground': '#c4c4ca',
         'editor.selectionBackground': '#2c2c32',
         'editor.inactiveSelectionBackground': '#232326'
       }
@@ -96,53 +94,12 @@ export const CodeEditor: React.FC = () => {
           <span className="badge badge-neutral">JS</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button
-            type="button"
-            onClick={() => runExecution()}
-            disabled={isExecuting}
-            title="Run code (Ctrl+Enter)"
-            className="cf-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              height: '24px',
-              padding: '0 8px',
-              backgroundColor: 'var(--bg-surface-active)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '6px',
-              fontWeight: 500,
-              fontSize: '11px',
-              cursor: isExecuting ? 'not-allowed' : 'pointer',
-              opacity: isExecuting ? 0.6 : 1
-            }}
-          >
-            <Play size={11} strokeWidth={1.75} fill="currentColor" />
-            <span>{isExecuting ? 'Running' : 'Run'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => resetExecution()}
-            title="Reset workspace"
-            aria-label="Reset workspace"
-            className="cf-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '24px',
-              height: '24px',
-              background: 'transparent',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '6px',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer'
-            }}
-          >
-            <RotateCcw size={12} strokeWidth={1.5} />
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
+          {isTraceStale ? (
+            <span style={{ color: '#f3c669', fontFamily: 'var(--font-mono)' }}>Edited · Ctrl+Enter to run</span>
+          ) : (
+            <span className="hide-on-mobile">Ctrl+Enter to execute</span>
+          )}
         </div>
       </div>
 

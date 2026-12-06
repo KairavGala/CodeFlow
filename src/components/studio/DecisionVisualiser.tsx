@@ -125,7 +125,7 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
           <span>{active.conditionText}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <ArrowRight size={14} strokeWidth={1.5} color="var(--text-muted)" />
-            <span className={`badge ${isTrue ? 'badge-emerald' : 'badge-rose'}`} style={{ fontSize: '12px' }}>
+            <span className={`badge ${isTrue ? 'badge-emerald' : 'badge-neutral'}`} style={{ fontSize: '12px' }}>
               {String(active.evaluatedValue)}
             </span>
           </div>
@@ -135,57 +135,55 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
         </div>
       </div>
 
-      {/* 3. True / False Branch Paths */}
-      <div style={{ display: 'flex', gap: '12px' }}>
+      {/* 3. True / False Branch Paths (F11 contrast + F16 neutral/emerald taken state) */}
+      <div className="decision-branches" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
         <div
           style={{
-            flex: 1,
+            flex: '1 1 200px',
             backgroundColor: isTrue ? 'rgba(76, 195, 138, 0.08)' : 'var(--bg-canvas)',
             border: `1px solid ${isTrue ? 'rgba(76, 195, 138, 0.45)' : 'var(--border-subtle)'}`,
             borderRadius: '10px',
-            padding: '12px',
-            opacity: isTrue ? 1 : 0.5
+            padding: '12px'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Check size={14} strokeWidth={1.75} color={isTrue ? 'var(--accent-emerald)' : 'var(--text-muted)'} />
-              <span style={{ fontSize: '12px', fontWeight: 500, color: isTrue ? '#6ee7b7' : 'var(--text-muted)' }}>
-                True branch (if)
+              <span style={{ fontSize: '12px', fontWeight: 500, color: isTrue ? '#6ee7b7' : 'var(--text-secondary)' }}>
+                Truthy path (then)
               </span>
             </div>
             {isTrue && <span className="badge badge-emerald">Taken</span>}
           </div>
           <div style={{ fontSize: '12px', color: isTrue ? 'var(--text-primary)' : 'var(--text-muted)', lineHeight: 1.45 }}>
             {isTrue
-              ? 'Condition satisfied — statements inside the if block execute'
-              : 'Skipped — condition evaluated to false'}
+              ? 'Condition passed — statements inside the matching block execute'
+              : 'Skipped — condition evaluated falsy'}
           </div>
         </div>
 
         <div
           style={{
-            flex: 1,
-            backgroundColor: isFalse ? 'rgba(229, 72, 77, 0.08)' : 'var(--bg-canvas)',
-            border: `1px solid ${isFalse ? 'rgba(229, 72, 77, 0.45)' : 'var(--border-subtle)'}`,
+            flex: '1 1 200px',
+            backgroundColor: isFalse ? 'rgba(76, 195, 138, 0.06)' : 'var(--bg-canvas)',
+            border: `1px solid ${isFalse ? 'rgba(76, 195, 138, 0.4)' : 'var(--border-subtle)'}`,
             borderRadius: '10px',
-            padding: '12px',
-            opacity: isFalse ? 1 : 0.5
+            padding: '12px'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <X size={14} strokeWidth={1.75} color={isFalse ? 'var(--accent-rose)' : 'var(--text-muted)'} />
-              <span style={{ fontSize: '12px', fontWeight: 500, color: isFalse ? '#f8898c' : 'var(--text-muted)' }}>
-                False branch (else)
+              <X size={14} strokeWidth={1.75} color={isFalse ? 'var(--accent-emerald)' : 'var(--text-muted)'} />
+              <span style={{ fontSize: '12px', fontWeight: 500, color: isFalse ? '#6ee7b7' : 'var(--text-secondary)' }}>
+                Falsy path (else / skip)
               </span>
             </div>
-            {isFalse && <span className="badge badge-rose">Taken</span>}
+            {isFalse && <span className="badge badge-emerald">Taken</span>}
           </div>
           <div style={{ fontSize: '12px', color: isFalse ? 'var(--text-primary)' : 'var(--text-muted)', lineHeight: 1.45 }}>
             {isFalse
-              ? 'Condition failed — control moved to the else branch'
-              : 'Skipped — the true branch was taken'}
+              ? 'Condition was falsy — control moved to the else branch or next statement'
+              : 'Skipped — the truthy path was taken'}
           </div>
         </div>
       </div>
