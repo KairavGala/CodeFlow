@@ -1,12 +1,13 @@
 /**
  * CodeFlow — Interactive Execution Timeline Scrubber Component
- * 
- * Renders a compact, high-performance visual scrubber across all recorded
- * execution steps, categorizing event types and supporting random-access clicking.
+ *
+ * Renders a visual scrubber across all recorded execution steps,
+ * categorizing event types and supporting random-access clicking.
  */
 
 import React, { useRef } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
+import { formatTelemetryText } from '../../utils/formatTelemetry.js';
 import { Activity, Clock } from 'lucide-react';
 
 export const Timeline: React.FC = () => {
@@ -34,40 +35,37 @@ export const Timeline: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Activity size={14} color="#38bdf8" />
-          <span>Execution Timeline</span>
+          <Activity size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
+          <span style={{ color: 'var(--text-primary)' }}>Execution timeline</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '10px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
-            {hasSteps ? `${currentStep + 1} / ${totalSteps} (${Math.round(progressPercent)}%)` : '0 / 0'}
-          </span>
-        </div>
+        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          {hasSteps ? `${currentStep + 1} / ${totalSteps} (${Math.round(progressPercent)}%)` : '0 / 0'}
+        </span>
       </div>
 
       <div
         style={{
           flex: 1,
-          padding: '10px 16px',
+          padding: '12px 16px',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
-          gap: '8px',
-          backgroundColor: '#090d14'
+          gap: '10px',
+          backgroundColor: 'var(--bg-canvas)'
         }}
       >
         {!hasSteps ? (
           <div
             style={{
-              color: '#475569',
-              fontSize: '11px',
-              fontStyle: 'italic',
+              color: 'var(--text-muted)',
+              fontSize: '12px',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '8px'
             }}
           >
-            <Clock size={13} />
-            <span>Timeline activates once program execution begins.</span>
+            <Clock size={14} strokeWidth={1.5} />
+            <span>Timeline activates once program execution begins</span>
           </div>
         ) : (
           <>
@@ -77,9 +75,9 @@ export const Timeline: React.FC = () => {
               onClick={handleTrackClick}
               style={{
                 position: 'relative',
-                height: '18px',
-                backgroundColor: '#131926',
-                borderRadius: '4px',
+                height: '20px',
+                backgroundColor: 'var(--bg-panel)',
+                borderRadius: '6px',
                 border: '1px solid var(--border-subtle)',
                 cursor: 'pointer',
                 overflow: 'hidden',
@@ -96,9 +94,9 @@ export const Timeline: React.FC = () => {
                   left: 0,
                   bottom: 0,
                   width: `${progressPercent}%`,
-                  backgroundColor: 'rgba(14, 165, 233, 0.25)',
-                  borderRight: '2px solid #38bdf8',
-                  transition: 'width 0.05s ease-out'
+                  backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                  borderRight: '2px solid var(--accent-cyan)',
+                  transition: 'width 60ms var(--ease-out)'
                 }}
               />
 
@@ -114,26 +112,25 @@ export const Timeline: React.FC = () => {
                       style={{
                         position: 'absolute',
                         left: `${leftPct}%`,
-                        width: isCurrent ? '4px' : '2px',
+                        width: isCurrent ? '3px' : '2px',
                         height: isCurrent ? '100%' : '60%',
-                        backgroundColor: isCurrent ? '#ffffff' : getEventColor(evt.type),
+                        backgroundColor: isCurrent ? '#ededed' : getEventColor(evt.type),
                         transform: 'translateX(-50%)',
                         zIndex: isCurrent ? 5 : 2,
                         borderRadius: '1px'
                       }}
-                      title={`Step ${idx + 1}: ${evt.description}`}
+                      title={`Step ${idx + 1}: ${formatTelemetryText(evt.description)}`}
                     />
                   );
                 })
               ) : (
-                /* For large executions (>150 steps), render sampled density bar to maintain 60 FPS */
                 <div
                   style={{
                     position: 'absolute',
                     left: `${progressPercent}%`,
                     width: '3px',
                     height: '100%',
-                    backgroundColor: '#ffffff',
+                    backgroundColor: '#ededed',
                     transform: 'translateX(-50%)',
                     zIndex: 5
                   }}
@@ -147,31 +144,29 @@ export const Timeline: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                fontSize: '10px',
-                color: '#64748b',
+                gap: '8px',
+                fontSize: '11px',
+                color: 'var(--text-muted)',
                 fontFamily: 'var(--font-mono)'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#38bdf8' }} />
-                  Variables
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#a855f7' }} />
-                  Functions
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
-                  Heap
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                  Console
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {[
+                  { label: 'Variables', color: '#38bdf8' },
+                  { label: 'Functions', color: '#a78bfa' },
+                  { label: 'Heap', color: '#e5a93b' },
+                  { label: 'Console', color: '#4cc38a' }
+                ].map((item) => (
+                  <span key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: item.color }} />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
               </div>
 
-              <span>Step {currentStep + 1} of {totalSteps}</span>
+              <span className="tabular-nums" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                Step {currentStep + 1} of {totalSteps}
+              </span>
             </div>
           </>
         )}
@@ -190,16 +185,16 @@ function getEventColor(type: string): string {
     case 'function_return':
     case 'scope_enter':
     case 'scope_exit':
-      return '#c084fc';
+      return '#a78bfa';
     case 'heap_allocate':
     case 'property_change':
     case 'element_change':
-      return '#fbbf24';
+      return '#e5a93b';
     case 'console_output':
-      return '#34d399';
+      return '#4cc38a';
     case 'runtime_error':
-      return '#f43f5e';
+      return '#e5484d';
     default:
-      return '#64748b';
+      return '#85858b';
   }
 }

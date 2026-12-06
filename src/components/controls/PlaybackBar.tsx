@@ -1,12 +1,13 @@
 /**
  * CodeFlow — Execution Playback Controls Bar
- * 
+ *
  * Provides interactive forward/backward stepping, auto-play timer control,
  * speed toggles, and live event telemetry descriptions.
  */
 
 import React, { useEffect } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
+import { formatTelemetryText, formatStepCoord } from '../../utils/formatTelemetry.js';
 import {
   ChevronLeft,
   ChevronRight,
@@ -42,7 +43,6 @@ export const PlaybackBar: React.FC = () => {
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't intercept if typing in an input or textarea
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
         return;
       }
@@ -67,8 +67,9 @@ export const PlaybackBar: React.FC = () => {
   return (
     <div
       style={{
-        height: '42px',
-        backgroundColor: '#0d131f',
+        height: '40px',
+        minHeight: '40px',
+        backgroundColor: 'var(--bg-subtle)',
         borderBottom: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
@@ -79,77 +80,106 @@ export const PlaybackBar: React.FC = () => {
       }}
     >
       {/* Left: Stepping and Play/Pause Buttons */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
         <button
+          type="button"
           onClick={firstStep}
           disabled={!canStepBackward}
-          title="Jump to Start (First Step)"
-          className="btn-control"
+          title="Jump to start (Home)"
+          aria-label="Jump to start"
+          className="cf-btn"
           style={buttonStyle(!canStepBackward)}
         >
-          <ChevronsLeft size={16} />
+          <ChevronsLeft size={16} strokeWidth={1.5} />
         </button>
 
         <button
+          type="button"
           onClick={previousStep}
           disabled={!canStepBackward}
-          title="Step Backward (Left Arrow)"
-          className="btn-control"
+          title="Step backward (Left Arrow)"
+          aria-label="Step backward"
+          className="cf-btn"
           style={buttonStyle(!canStepBackward)}
         >
-          <ChevronLeft size={18} />
+          <ChevronLeft size={16} strokeWidth={1.5} />
         </button>
 
         <button
+          type="button"
           onClick={isPlaying ? pause : play}
           disabled={!hasSession}
-          title={isPlaying ? 'Pause (Space)' : 'Auto-Play (Space)'}
+          title={isPlaying ? 'Pause (Space)' : 'Auto-play (Space)'}
+          className="cf-btn"
           style={{
-            ...buttonStyle(!hasSession),
-            backgroundColor: isPlaying ? '#0284c7' : '#1e293b',
-            color: '#f8fafc',
-            padding: '4px 10px',
-            borderRadius: '5px'
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            height: '28px',
+            backgroundColor: isPlaying ? 'var(--accent-cyan-solid)' : 'var(--bg-surface-active)',
+            border: '1px solid var(--border-subtle)',
+            color: isPlaying ? '#ffffff' : 'var(--text-primary)',
+            padding: '0 10px',
+            borderRadius: '6px',
+            fontSize: '12px',
+            fontWeight: 500,
+            cursor: !hasSession ? 'not-allowed' : 'pointer',
+            opacity: !hasSession ? 0.45 : 1
           }}
         >
-          {isPlaying ? <Pause size={14} fill="#ffffff" /> : <Play size={14} fill="#ffffff" />}
-          <span style={{ fontSize: '11px', fontWeight: 600 }}>{isPlaying ? 'Pause' : 'Play'}</span>
+          {isPlaying ? (
+            <Pause size={13} strokeWidth={1.75} fill="currentColor" />
+          ) : (
+            <Play size={13} strokeWidth={1.75} fill="currentColor" />
+          )}
+          <span>{isPlaying ? 'Pause' : 'Play'}</span>
         </button>
 
         <button
+          type="button"
           onClick={nextStep}
           disabled={!canStepForward}
-          title="Step Forward (Right Arrow)"
-          className="btn-control"
+          title="Step forward (Right Arrow)"
+          aria-label="Step forward"
+          className="cf-btn"
           style={buttonStyle(!canStepForward)}
         >
-          <ChevronRight size={18} />
+          <ChevronRight size={16} strokeWidth={1.5} />
         </button>
 
         <button
+          type="button"
           onClick={lastStep}
           disabled={!canStepForward}
-          title="Jump to End (Last Step)"
-          className="btn-control"
+          title="Jump to end (End)"
+          aria-label="Jump to end"
+          className="cf-btn"
           style={buttonStyle(!canStepForward)}
         >
-          <ChevronsRight size={16} />
+          <ChevronsRight size={16} strokeWidth={1.5} />
         </button>
 
         {/* Step Counter */}
         <div
+          className="tabular-nums"
           style={{
             marginLeft: '8px',
-            padding: '2px 8px',
-            backgroundColor: '#131926',
-            borderRadius: '4px',
+            padding: '3px 8px',
+            backgroundColor: 'var(--bg-panel)',
+            borderRadius: '6px',
             border: '1px solid var(--border-subtle)',
-            fontSize: '11px',
+            fontSize: '12px',
             fontFamily: 'var(--font-mono)',
-            color: '#94a3b8'
+            color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap'
           }}
         >
-          Step <span style={{ color: '#38bdf8', fontWeight: 600 }}>{hasSession ? currentStep + 1 : 0}</span> / {totalSteps}
+          Step{' '}
+          <span style={{ color: hasSession ? 'var(--text-primary)' : 'var(--text-muted)', fontWeight: 500 }}>
+            {hasSession ? currentStep + 1 : 0}
+          </span>{' '}
+          / {totalSteps}
         </div>
       </div>
 
@@ -157,80 +187,71 @@ export const PlaybackBar: React.FC = () => {
       <div
         style={{
           flex: 1,
+          minWidth: 0,
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          padding: '0 12px'
+          overflow: 'hidden'
         }}
       >
         {currentEvent ? (
           <>
-            <span
-              className={`badge badge-${getEventBadgeColor(currentEvent.type)}`}
-              style={{ textTransform: 'uppercase', fontSize: '9px' }}
-            >
-              {currentEvent.type.replace('_', ' ')}
+            <span className={`badge badge-${getEventBadgeColor(currentEvent.type)}`} style={{ flexShrink: 0 }}>
+              {formatEventTypeLabel(currentEvent.type)}
             </span>
             <span
+              title={formatTelemetryText(currentEvent.description)}
               style={{
                 fontSize: '12px',
-                color: '#e2e8f0',
+                color: 'var(--text-primary)',
                 fontFamily: 'var(--font-mono)',
                 overflow: 'hidden',
-                textOverflow: 'ellipsis'
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
               }}
             >
-              {currentEvent.description}
+              {formatTelemetryText(currentEvent.description)}
             </span>
           </>
         ) : (
-          <span style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic' }}>
-            Click &apos;Execute&apos; or press Run to start step-by-step visualisation.
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Run code to trace execution step by step
           </span>
         )}
       </div>
 
-      {/* Right: Speed Toggle & Current Line */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        {activeLine && (
-          <span
-            style={{
-              fontSize: '11px',
-              fontFamily: 'var(--font-mono)',
-              color: '#38bdf8',
-              backgroundColor: 'rgba(14, 165, 233, 0.1)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              border: '1px solid rgba(14, 165, 233, 0.25)'
-            }}
-          >
-            Line {activeLine}
+      {/* Right: Signature Coordinate Chip & Speed Toggle */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        {hasSession && (
+          <span className="coord-chip" title="Current line and step coordinate">
+            <span style={{ color: activeLine ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
+              {formatStepCoord(activeLine, currentStep, totalSteps)}
+            </span>
           </span>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Gauge size={13} color="#94a3b8" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Gauge size={14} strokeWidth={1.5} color="var(--text-muted)" />
           <select
+            aria-label="Playback speed"
             value={speedMs}
             onChange={(e) => setSpeed(Number(e.target.value))}
             style={{
-              backgroundColor: '#131926',
+              backgroundColor: 'var(--bg-panel)',
               border: '1px solid var(--border-subtle)',
-              borderRadius: '4px',
-              padding: '2px 6px',
-              color: '#94a3b8',
-              fontSize: '11px',
-              cursor: 'pointer',
-              outline: 'none'
+              borderRadius: '6px',
+              height: '28px',
+              padding: '0 8px',
+              color: 'var(--text-secondary)',
+              fontSize: '12px',
+              fontFamily: 'var(--font-mono)',
+              cursor: 'pointer'
             }}
           >
-            <option value={1000}>0.5x (1000ms)</option>
-            <option value={500}>1.0x (500ms)</option>
-            <option value={250}>2.0x (250ms)</option>
-            <option value={100}>4.0x (100ms)</option>
+            <option value={1000}>0.5x</option>
+            <option value={500}>1.0x</option>
+            <option value={250}>2.0x</option>
+            <option value={100}>4.0x</option>
           </select>
         </div>
       </div>
@@ -243,16 +264,20 @@ function buttonStyle(disabled: boolean): React.CSSProperties {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '4px',
+    width: '28px',
+    height: '28px',
     background: 'transparent',
     border: '1px solid transparent',
-    color: disabled ? '#475569' : '#cbd5e1',
+    color: disabled ? 'var(--text-muted)' : 'var(--text-secondary)',
     cursor: disabled ? 'not-allowed' : 'pointer',
-    padding: '4px 6px',
-    borderRadius: '4px',
-    transition: 'all 0.1s ease',
+    borderRadius: '6px',
     opacity: disabled ? 0.4 : 1
   };
+}
+
+function formatEventTypeLabel(type: string): string {
+  const spaced = type.replace(/_/g, ' ');
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 function getEventBadgeColor(type: string): string {
@@ -275,6 +300,6 @@ function getEventBadgeColor(type: string): string {
     case 'runtime_error':
       return 'rose';
     default:
-      return 'cyan';
+      return 'neutral';
   }
 }

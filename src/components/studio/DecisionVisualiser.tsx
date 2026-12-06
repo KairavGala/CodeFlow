@@ -1,12 +1,13 @@
 /**
- * CodeFlow — Decision & Branch Visualiser (M7)
- * 
- * Visualizes if/else condition evaluation, truthy/falsy semantics,
- * and active vs skipped branch paths grounded in real recorded events.
+ * CodeFlow — Decision & Branch Visualiser
+ *
+ * Visualises if/else condition evaluation, truthy/falsy semantics,
+ * and active vs skipped branch paths grounded in recorded events.
  */
 
 import React from 'react';
 import { VisualDecision } from '../../visualisation/types.js';
+import { formatTelemetryText } from '../../utils/formatTelemetry.js';
 import { GitBranch, Check, X, ArrowRight, CornerDownRight, History } from 'lucide-react';
 
 interface DecisionVisualiserProps {
@@ -29,16 +30,16 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           height: '100%',
-          color: '#64748b',
+          color: 'var(--text-muted)',
           fontSize: '12px',
           gap: '8px',
           padding: '24px'
         }}
       >
-        <GitBranch size={28} color="#334155" />
-        <div>No branching decisions recorded yet.</div>
-        <div style={{ fontSize: '11px', color: '#475569' }}>
-          Run code with an <code>if/else</code> statement to observe condition evaluations.
+        <GitBranch size={24} strokeWidth={1.5} color="var(--text-muted)" />
+        <div style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>No branch decisions yet</div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+          Run code with an <code className="font-mono">if/else</code> block to trace condition evaluations
         </div>
       </div>
     );
@@ -55,194 +56,141 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
         flexDirection: 'column',
         height: '100%',
         gap: '12px',
-        padding: '12px',
+        padding: '16px',
         overflowY: 'auto'
       }}
     >
-      {/* 1. Header with Line Badge */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {/* 1. Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div
             style={{
-              width: '24px',
-              height: '24px',
+              width: '28px',
+              height: '28px',
               borderRadius: '6px',
-              backgroundColor: '#0c2238',
-              border: '1px solid #0284c7',
+              backgroundColor: 'var(--bg-surface-active)',
+              border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}
           >
-            <GitBranch size={13} color="#38bdf8" />
+            <GitBranch size={15} strokeWidth={1.5} color="var(--accent-cyan)" />
           </div>
           <div>
-            <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#f1f5f9' }}>
-              Condition & Branch Decision
+            <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
+              Condition & branch decision
             </div>
-            <div style={{ fontSize: '10.5px', color: '#64748b' }}>
-              Evaluated at Line {active.line} · Step {active.stepIndex + 1}
+            <div className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              L{active.line} · Step {active.stepIndex + 1}
             </div>
           </div>
         </div>
 
         {active.isCurrent && (
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: 600,
-              padding: '2px 8px',
-              borderRadius: '999px',
-              backgroundColor: '#064e3b',
-              color: '#34d399',
-              border: '1px solid #059669',
-              letterSpacing: '0.04em'
-            }}
-          >
-            ACTIVE EVALUATION
-          </span>
+          <span className="badge badge-emerald">Active step</span>
         )}
       </div>
 
-      {/* 2. Condition Evaluation Hero Box */}
+      {/* 2. Evaluated Condition Box */}
       <div
         style={{
-          backgroundColor: '#070b14',
-          border: '1px solid #1e293b',
-          borderRadius: '8px',
+          backgroundColor: 'var(--bg-canvas)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: '10px',
           padding: '12px 14px',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px'
         }}
       >
-        <div style={{ fontSize: '10.5px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Evaluated Condition
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          Evaluated condition
         </div>
         <div
           style={{
-            fontFamily: 'monospace',
-            fontSize: '14px',
-            color: '#38bdf8',
-            backgroundColor: '#0d1526',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '13.5px',
+            color: 'var(--accent-cyan)',
+            backgroundColor: 'var(--bg-panel)',
             padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid #1e3a5f',
+            borderRadius: '8px',
+            border: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between'
+            justifyContent: 'space-between',
+            gap: '8px'
           }}
         >
           <span>{active.conditionText}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ArrowRight size={13} color="#64748b" />
-            <span
-              style={{
-                fontWeight: 700,
-                color: isTrue ? '#10b981' : '#f87171',
-                backgroundColor: isTrue ? '#064e3b' : '#450a0a',
-                border: `1px solid ${isTrue ? '#059669' : '#991b1b'}`,
-                padding: '2px 8px',
-                borderRadius: '4px'
-              }}
-            >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            <ArrowRight size={14} strokeWidth={1.5} color="var(--text-muted)" />
+            <span className={`badge ${isTrue ? 'badge-emerald' : 'badge-rose'}`} style={{ fontSize: '12px' }}>
               {String(active.evaluatedValue)}
             </span>
           </div>
         </div>
-        <div style={{ fontSize: '11.5px', color: '#cbd5e1', lineHeight: 1.4 }}>
-          {active.description}
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+          {formatTelemetryText(active.description)}
         </div>
       </div>
 
-      {/* 3. Branch Paths Split Representation */}
-      <div style={{ display: 'flex', gap: '10px' }}>
-        {/* TRUE Branch (If) */}
+      {/* 3. True / False Branch Paths */}
+      <div style={{ display: 'flex', gap: '12px' }}>
         <div
           style={{
             flex: 1,
-            backgroundColor: isTrue ? '#081c15' : '#090d16',
-            border: `1px ${isTrue ? 'solid #10b981' : 'dashed #1e293b'}`,
-            borderRadius: '8px',
-            padding: '10px 12px',
-            opacity: isTrue ? 1 : 0.45,
-            transition: 'all 0.2s ease',
-            position: 'relative'
+            backgroundColor: isTrue ? 'rgba(76, 195, 138, 0.08)' : 'var(--bg-canvas)',
+            border: `1px solid ${isTrue ? 'rgba(76, 195, 138, 0.45)' : 'var(--border-subtle)'}`,
+            borderRadius: '10px',
+            padding: '12px',
+            opacity: isTrue ? 1 : 0.5
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Check size={14} color={isTrue ? '#10b981' : '#64748b'} />
-              <span style={{ fontSize: '11.5px', fontWeight: 600, color: isTrue ? '#34d399' : '#64748b' }}>
-                True Branch (if)
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Check size={14} strokeWidth={1.75} color={isTrue ? 'var(--accent-emerald)' : 'var(--text-muted)'} />
+              <span style={{ fontSize: '12px', fontWeight: 500, color: isTrue ? '#6ee7b7' : 'var(--text-muted)' }}>
+                True branch (if)
               </span>
             </div>
-            {isTrue && (
-              <span
-                style={{
-                  fontSize: '9.5px',
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  padding: '1px 6px',
-                  borderRadius: '3px',
-                  fontWeight: 600
-                }}
-              >
-                EXECUTED
-              </span>
-            )}
+            {isTrue && <span className="badge badge-emerald">Taken</span>}
           </div>
-          <div style={{ fontSize: '11px', color: isTrue ? '#a7f3d0' : '#475569' }}>
+          <div style={{ fontSize: '12px', color: isTrue ? 'var(--text-primary)' : 'var(--text-muted)', lineHeight: 1.45 }}>
             {isTrue
-              ? 'Condition satisfied. Statements inside the if block are evaluated.'
-              : 'Skipped. Condition evaluated to false.'}
+              ? 'Condition satisfied — statements inside the if block execute'
+              : 'Skipped — condition evaluated to false'}
           </div>
         </div>
 
-        {/* FALSE Branch (Else) */}
         <div
           style={{
             flex: 1,
-            backgroundColor: isFalse ? '#1a0b12' : '#090d16',
-            border: `1px ${isFalse ? 'solid #ef4444' : 'dashed #1e293b'}`,
-            borderRadius: '8px',
-            padding: '10px 12px',
-            opacity: isFalse ? 1 : 0.45,
-            transition: 'all 0.2s ease',
-            position: 'relative'
+            backgroundColor: isFalse ? 'rgba(229, 72, 77, 0.08)' : 'var(--bg-canvas)',
+            border: `1px solid ${isFalse ? 'rgba(229, 72, 77, 0.45)' : 'var(--border-subtle)'}`,
+            borderRadius: '10px',
+            padding: '12px',
+            opacity: isFalse ? 1 : 0.5
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <X size={14} color={isFalse ? '#ef4444' : '#64748b'} />
-              <span style={{ fontSize: '11.5px', fontWeight: 600, color: isFalse ? '#f87171' : '#64748b' }}>
-                False Branch (else)
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <X size={14} strokeWidth={1.75} color={isFalse ? 'var(--accent-rose)' : 'var(--text-muted)'} />
+              <span style={{ fontSize: '12px', fontWeight: 500, color: isFalse ? '#f8898c' : 'var(--text-muted)' }}>
+                False branch (else)
               </span>
             </div>
-            {isFalse && (
-              <span
-                style={{
-                  fontSize: '9.5px',
-                  backgroundColor: '#b91c1c',
-                  color: '#ffffff',
-                  padding: '1px 6px',
-                  borderRadius: '3px',
-                  fontWeight: 600
-                }}
-              >
-                EXECUTED
-              </span>
-            )}
+            {isFalse && <span className="badge badge-rose">Taken</span>}
           </div>
-          <div style={{ fontSize: '11px', color: isFalse ? '#fca5a5' : '#475569' }}>
+          <div style={{ fontSize: '12px', color: isFalse ? 'var(--text-primary)' : 'var(--text-muted)', lineHeight: 1.45 }}>
             {isFalse
-              ? 'Condition failed. Execution transferred to the else fallback branch.'
-              : 'Skipped. The condition branch was taken.'}
+              ? 'Condition failed — control moved to the else branch'
+              : 'Skipped — the true branch was taken'}
           </div>
         </div>
       </div>
 
-      {/* 4. Decision History Trail */}
+      {/* 4. Decision Timeline */}
       {history.length > 1 && (
         <div style={{ marginTop: '4px' }}>
           <div
@@ -250,57 +198,63 @@ export const DecisionVisualiser: React.FC<DecisionVisualiserProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              fontSize: '11px',
-              fontWeight: 600,
-              color: '#94a3b8',
-              marginBottom: '6px'
+              fontSize: '12px',
+              fontWeight: 500,
+              color: 'var(--text-secondary)',
+              marginBottom: '8px'
             }}
           >
-            <History size={12} />
-            <span>Decision Timeline ({history.length} evaluated)</span>
+            <History size={13} strokeWidth={1.5} />
+            <span className="tabular-nums">Decision history ({history.length})</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {history.map((h, i) => (
-              <button
-                key={`dec-${h.stepIndex}-${i}`}
-                onClick={() => onJumpToStep?.(h.stepIndex)}
-                title="Click to jump to this decision step"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '5px 8px',
-                  backgroundColor: h.stepIndex === active.stepIndex ? '#172554' : '#0c1322',
-                  border: `1px solid ${h.stepIndex === active.stepIndex ? '#3b82f6' : '#1e293b'}`,
-                  borderRadius: '5px',
-                  cursor: 'pointer',
-                  fontSize: '11px',
-                  color: '#cbd5e1',
-                  textAlign: 'left'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <CornerDownRight size={11} color="#64748b" />
-                  <span style={{ fontFamily: 'monospace', color: '#93c5fd' }}>
-                    {h.conditionText}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 600,
-                      color: h.evaluatedValue ? '#34d399' : '#f87171'
-                    }}
-                  >
-                    {String(h.evaluatedValue)}
-                  </span>
-                  <span style={{ fontSize: '10px', color: '#64748b' }}>
-                    Step {h.stepIndex + 1}
-                  </span>
-                </div>
-              </button>
-            ))}
+            {history.map((h, i) => {
+              const isSelected = h.stepIndex === active.stepIndex;
+              return (
+                <button
+                  type="button"
+                  key={`dec-${h.stepIndex}-${i}`}
+                  onClick={() => onJumpToStep?.(h.stepIndex)}
+                  title="Jump to this decision step"
+                  className="cf-btn"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '6px 10px',
+                    backgroundColor: isSelected ? 'var(--bg-surface-active)' : 'var(--bg-canvas)',
+                    border: `1px solid ${isSelected ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`,
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    color: 'var(--text-primary)',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <CornerDownRight size={12} strokeWidth={1.5} color="var(--text-muted)" />
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                      {h.conditionText}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 500,
+                        color: h.evaluatedValue ? 'var(--accent-emerald)' : 'var(--accent-rose)'
+                      }}
+                    >
+                      {String(h.evaluatedValue)}
+                    </span>
+                    <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      Step {h.stepIndex + 1}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

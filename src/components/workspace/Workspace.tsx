@@ -1,6 +1,6 @@
 /**
- * CodeFlow — Main Workspace Container Component (Redesigned)
- * 
+ * CodeFlow — Main Workspace Container Component
+ *
  * Spacious, tab-driven visual execution workspace supporting:
  * 1. CODE: Monaco Editor & Execution Studio side-by-side with collapsible bottom drawer
  * 2. VISUALISE: Dedicated full-width Execution Studio canvas
@@ -24,13 +24,7 @@ import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal.js';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { useAiStore } from '../../store/aiStore.js';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
-import {
-  ChevronUp,
-  ChevronDown,
-  Terminal,
-  Activity,
-  Layers
-} from 'lucide-react';
+import { ChevronUp, ChevronDown, Terminal, Activity } from 'lucide-react';
 
 export const Workspace: React.FC = () => {
   const isAiOpen = useAiStore((s) => s.isOpen);
@@ -56,35 +50,30 @@ export const Workspace: React.FC = () => {
         ['INPUT', 'TEXTAREA'].includes(target?.tagName) ||
         target?.classList?.contains('inputarea');
 
-      // Toggle shortcuts cheatsheet with '?'
       if (e.key === '?' && !isInput && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         toggleShortcuts();
         return;
       }
 
-      // Toggle AI Assistant with Ctrl+I
       if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I') && !e.shiftKey) {
         e.preventDefault();
         toggleAi();
         return;
       }
 
-      // Execute code with Ctrl+Enter or Cmd+Enter
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         runExecution();
         return;
       }
 
-      // Reset execution with Ctrl+Shift+R
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
         resetExecution();
         return;
       }
 
-      // Primary view switching with Alt+1, Alt+2, Alt+3, Alt+4
       if (e.altKey && e.key === '1') {
         e.preventDefault();
         setWorkspaceView('code');
@@ -111,12 +100,9 @@ export const Workspace: React.FC = () => {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [runExecution, resetExecution, setWorkspaceView, toggleShortcuts, toggleAi]);
 
-  // View normalization
   const isCodeView = workspaceView === 'code';
   const isVisualiseView =
-    workspaceView === 'visualise' ||
-    workspaceView === 'studio' ||
-    workspaceView === 'focus';
+    workspaceView === 'visualise' || workspaceView === 'studio' || workspaceView === 'focus';
   const isInspectView = workspaceView === 'inspect' || workspaceView === 'classic';
   const isConsoleView = workspaceView === 'console';
 
@@ -148,7 +134,7 @@ export const Workspace: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           padding: '8px',
-          gap: '6px',
+          gap: '8px',
           overflow: 'hidden'
         }}
       >
@@ -160,7 +146,7 @@ export const Workspace: React.FC = () => {
               minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
-              gap: '6px',
+              gap: '8px',
               overflow: 'hidden'
             }}
           >
@@ -175,7 +161,6 @@ export const Workspace: React.FC = () => {
                 overflow: 'hidden'
               }}
             >
-              {/* Left: Code Editor */}
               <div
                 style={{
                   flex: '1 1 44%',
@@ -187,7 +172,6 @@ export const Workspace: React.FC = () => {
                 <CodeEditor />
               </div>
 
-              {/* Right: Live Visualisation Studio */}
               <div
                 style={{
                   flex: '1 1 56%',
@@ -204,59 +188,69 @@ export const Workspace: React.FC = () => {
             <div
               style={{
                 flexShrink: 0,
-                backgroundColor: '#0a0e17',
-                border: '1px solid #1e293b',
-                borderRadius: '6px',
+                backgroundColor: 'var(--bg-panel)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '12px',
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column'
               }}
             >
-              {/* Drawer Toggle Header Strip */}
-              <div
+              <button
+                type="button"
                 onClick={toggleBottomDrawer}
+                className="cf-btn"
                 style={{
-                  height: '28px',
+                  height: '32px',
+                  width: '100%',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '0 10px',
-                  backgroundColor: '#0c1220',
+                  padding: '0 12px',
+                  backgroundColor: 'var(--bg-panel-header)',
+                  border: 'none',
                   cursor: 'pointer',
-                  userSelect: 'none',
-                  fontSize: '11px',
-                  color: '#94a3b8'
+                  fontSize: '12px',
+                  color: 'var(--text-secondary)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Terminal size={12} color="#34d399" />
-                    <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Console:</span>
-                    <span>{logCount} {logCount === 1 ? 'log' : 'logs'}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Terminal size={13} strokeWidth={1.5} color="var(--accent-emerald)" />
+                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Console</span>
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                      {logCount} {logCount === 1 ? 'log' : 'logs'}
+                    </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Activity size={12} color="#38bdf8" />
-                    <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Timeline:</span>
-                    <span>Step {currentStep + 1} of {totalSteps || 1}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Activity size={13} strokeWidth={1.5} color="var(--accent-cyan)" />
+                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Timeline</span>
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                      {totalSteps > 0 ? `${currentStep + 1}/${totalSteps}` : '0/0'}
+                    </span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#38bdf8', fontWeight: 600 }}>
-                  <span>{isBottomDrawerOpen ? 'Collapse Drawer' : 'Expand Timeline & Console'}</span>
-                  {isBottomDrawerOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  <span>{isBottomDrawerOpen ? 'Collapse' : 'Expand timeline & console'}</span>
+                  {isBottomDrawerOpen ? (
+                    <ChevronDown size={14} strokeWidth={1.5} />
+                  ) : (
+                    <ChevronUp size={14} strokeWidth={1.5} />
+                  )}
                 </div>
-              </div>
+              </button>
 
-              {/* Drawer Content (Shown when expanded) */}
               {isBottomDrawerOpen && (
                 <div
                   style={{
-                    height: '170px',
+                    height: '168px',
                     display: 'flex',
-                    gap: '6px',
-                    padding: '6px',
-                    borderTop: '1px solid #1e293b',
+                    gap: '8px',
+                    padding: '8px',
+                    borderTop: '1px solid var(--border-subtle)',
+                    backgroundColor: 'var(--bg-canvas)',
                     overflow: 'hidden'
                   }}
                 >
@@ -272,21 +266,21 @@ export const Workspace: React.FC = () => {
           </div>
         )}
 
-        {/* VIEW 2: VISUALISE (Full-Width Dedicated Visualisation Studio) */}
+        {/* VIEW 2: VISUALISE */}
         {isVisualiseView && (
           <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
             <ExecutionStudio isFocusMode={true} />
           </div>
         )}
 
-        {/* VIEW 3: INSPECT (Full-Width Dedicated Runtime Inspector) */}
+        {/* VIEW 3: INSPECT */}
         {isInspectView && (
           <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
             <InspectView />
           </div>
         )}
 
-        {/* VIEW 4: CONSOLE (Full-Width Dedicated Console Terminal) */}
+        {/* VIEW 4: CONSOLE */}
         {isConsoleView && (
           <div style={{ flex: 1, minHeight: 0, width: '100%', overflow: 'hidden' }}>
             <ConsoleView />
@@ -294,17 +288,15 @@ export const Workspace: React.FC = () => {
         )}
       </main>
 
-      {/* Floating Secondary AI Assistant Panel (Drawer Overlay) */}
+      {/* Floating Secondary AI Assistant Panel */}
       {isAiOpen && (
         <div className="ai-panel-wrapper">
           <AIAssistantPanel />
         </div>
       )}
 
-      {/* Onboarding Walkthrough Dialog */}
+      {/* Dialogs */}
       <OnboardingModal />
-
-      {/* Keyboard Shortcuts Help Dialog */}
       <KeyboardShortcutsModal />
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * CodeFlow — Monaco Code Editor Component
- * 
+ *
  * Provides interactive JavaScript editing with syntax highlighting,
  * active execution line decoration, and runtime error line indicators.
  */
@@ -29,34 +29,32 @@ export const CodeEditor: React.FC = () => {
     editorRef.current = editor;
     monacoRef.current = monaco;
 
-    // Define custom dark theme for CodeFlow
     monaco.editor.defineTheme('codeflow-dark', {
       base: 'vs-dark',
       inherit: true,
       rules: [
-        { token: 'comment', foreground: '64748b', fontStyle: 'italic' },
-        { token: 'keyword', foreground: '38bdf8', fontStyle: 'bold' },
-        { token: 'string', foreground: '34d399' },
-        { token: 'number', foreground: 'f59e0b' },
-        { token: 'identifier', foreground: 'f1f5f9' },
-        { token: 'delimiter', foreground: '94a3b8' }
+        { token: 'comment', foreground: '6f737a' },
+        { token: 'keyword', foreground: '7dd3fc' },
+        { token: 'string', foreground: '6ee7b7' },
+        { token: 'number', foreground: 'f3c669' },
+        { token: 'identifier', foreground: 'ededed' },
+        { token: 'delimiter', foreground: 'a1a1a6' }
       ],
       colors: {
-        'editor.background': '#0b0f17',
-        'editor.foreground': '#f1f5f9',
+        'editor.background': '#19191b',
+        'editor.foreground': '#ededed',
         'editorCursor.foreground': '#38bdf8',
-        'editor.lineHighlightBackground': '#111827',
-        'editorLineNumber.foreground': '#475569',
-        'editorLineNumber.activeForeground': '#94a3b8',
-        'editor.selectionBackground': '#1e293b',
-        'editor.inactiveSelectionBackground': '#162032'
+        'editor.lineHighlightBackground': '#202024',
+        'editorLineNumber.foreground': '#606066',
+        'editorLineNumber.activeForeground': '#a1a1a6',
+        'editor.selectionBackground': '#2c2c32',
+        'editor.inactiveSelectionBackground': '#232326'
       }
     });
 
     monaco.editor.setTheme('codeflow-dark');
   };
 
-  // Synchronize execution line / error line decorations
   useEffect(() => {
     if (!editorRef.current || !monacoRef.current) return;
 
@@ -93,50 +91,61 @@ export const CodeEditor: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Code2 size={15} color="#38bdf8" />
-          <span>Source Code</span>
-          <span className="badge badge-cyan">JavaScript</span>
+          <Code2 size={15} strokeWidth={1.5} color="var(--text-secondary)" />
+          <span style={{ color: 'var(--text-primary)' }}>Source code</span>
+          <span className="badge badge-neutral">JS</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <button
+            type="button"
             onClick={() => runExecution()}
             disabled={isExecuting}
+            title="Run code (Ctrl+Enter)"
+            className="cf-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              padding: '3px 10px',
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '4px',
-              fontWeight: 600,
+              height: '24px',
+              padding: '0 8px',
+              backgroundColor: 'var(--bg-surface-active)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '6px',
+              fontWeight: 500,
               fontSize: '11px',
               cursor: isExecuting ? 'not-allowed' : 'pointer',
               opacity: isExecuting ? 0.6 : 1
             }}
           >
-            <Play size={12} fill="#ffffff" />
-            <span>{isExecuting ? 'Running...' : 'Run'}</span>
+            <Play size={11} strokeWidth={1.75} fill="currentColor" />
+            <span>{isExecuting ? 'Running' : 'Run'}</span>
           </button>
           <button
+            type="button"
             onClick={() => resetExecution()}
-            title="Reset Workspace"
+            title="Reset workspace"
+            aria-label="Reset workspace"
+            className="cf-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
-              padding: '4px',
+              justifyContent: 'center',
+              width: '24px',
+              height: '24px',
               background: 'transparent',
               border: '1px solid var(--border-subtle)',
-              borderRadius: '4px',
+              borderRadius: '6px',
               color: 'var(--text-secondary)',
               cursor: 'pointer'
             }}
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={12} strokeWidth={1.5} />
           </button>
         </div>
       </div>
+
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <MonacoEditor
           height="100%"
@@ -158,6 +167,7 @@ export const CodeEditor: React.FC = () => {
             cursorBlinking: 'smooth',
             overviewRulerBorder: false,
             folding: true,
+            padding: { top: 8 },
             scrollbar: {
               verticalScrollbarSize: 8,
               horizontalScrollbarSize: 8

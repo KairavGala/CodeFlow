@@ -1,29 +1,21 @@
 /**
  * CodeFlow — Dedicated Full-Size Console View
- * 
+ *
  * Spacious, full-height execution console displaying stdout,
  * runtime error diagnostics, and historical execution outputs with
- * search filtering, step jump links, and copy controls.
+ * search filtering, timeline step links, and copy controls.
  */
 
 import React, { useState, useMemo } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import {
-  Terminal,
-  Search,
-  Copy,
-  Check,
-  Ban,
-  ArrowRight,
-  Filter
-} from 'lucide-react';
+import { Terminal, Search, Copy, Check, Ban, ArrowRight } from 'lucide-react';
 
 export const ConsoleView: React.FC = () => {
+  const session = useWorkspaceStore((s) => s.session);
   const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const currentStep = useWorkspaceStore((s) => s.currentStep);
   const totalSteps = useWorkspaceStore((s) => s.totalSteps);
   const jumpToStep = useWorkspaceStore((s) => s.jumpToStep);
-  const isExecuting = useWorkspaceStore((s) => s.isExecuting);
   const error = useWorkspaceStore((s) => s.error);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,171 +23,183 @@ export const ConsoleView: React.FC = () => {
 
   const logs = currentSnapshot?.consoleOutput || [];
 
+  // Map console logs chronologically to recorded console_output timeline indices for accurate jump targets
+  const consoleTimelineIndices = useMemo(() => {
+    if (!session?.timeline) return [];
+    return session.timeline
+      .filter((evt) => evt.type === 'console_output')
+      .map((evt) => evt.index);
+  }, [session]);
+
+  const resolvedLogs = useMemo(() => {
+    return logs.map((log, idx) => {
+      const timelineStep =
+        consoleTimelineIndices[idx] !== undefined
+          ? consoleTimelineIndices[idx]
+          : Math.min(log.step, Math.max(0, totalSteps - 1));
+      return {
+        ...log,
+        displayStep: timelineStep
+      };
+    });
+  }, [logs, consoleTimelineIndices, totalSteps]);
+
   const filteredLogs = useMemo(() => {
-    if (!searchQuery.trim()) return logs;
+    if (!searchQuery.trim()) return resolvedLogs;
     const q = searchQuery.toLowerCase();
-    return logs.filter(
-      (l) => l.raw.toLowerCase().includes(q) || String(l.step).includes(q)
+    return resolvedLogs.filter(
+      (l) => l.raw.toLowerCase().includes(q) || String(l.displayStep + 1).includes(q)
     );
-  }, [logs, searchQuery]);
+  }, [resolvedLogs, searchQuery]);
 
   const handleCopy = () => {
-    if (logs.length === 0) return;
-    const text = logs.map((l) => `[Step ${l.step + 1}] ${l.raw}`).join('\n');
+    if (resolvedLogs.length === 0) return;
+    const text = resolvedLogs.map((l) => `[Step ${l.displayStep + 1}] ${l.raw}`).join('\n');
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        width: '100%',
-        backgroundColor: '#070b12',
-        borderRadius: '8px',
-        border: '1px solid #1e293b',
-        overflow: 'hidden'
-      }}
-    >
+    <div className="panel-container" style={{ height: '100%', width: '100%' }}>
       {/* Console Header Bar */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '12px 18px',
-          borderBottom: '1px solid #1e293b',
-          backgroundColor: '#0c1220',
+          padding: '10px 16px',
+          borderBottom: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--bg-panel-header)',
           flexShrink: 0,
           gap: '12px',
           flexWrap: 'wrap'
         }}
       >
-        {/* Left Title & Status */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div
             style={{
               width: '28px',
               height: '28px',
               borderRadius: '6px',
-              backgroundColor: 'rgba(52, 211, 153, 0.15)',
+              backgroundColor: 'var(--bg-surface-active)',
+              border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              border: '1px solid rgba(52, 211, 153, 0.3)'
+              justifyContent: 'center'
             }}
           >
-            <Terminal size={15} color="#34d399" />
+            <Terminal size={15} strokeWidth={1.5} color="var(--accent-emerald)" />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
-                Console Output
+              <h3 style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
+                Console output
               </h3>
-              <span className="badge badge-emerald" style={{ fontSize: '11px', padding: '2px 8px' }}>
+              <span className="badge badge-emerald tabular-nums">
                 {logs.length} {logs.length === 1 ? 'log' : 'logs'}
               </span>
             </div>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>
-              Synchronized up to Step {currentStep + 1} of {totalSteps || 1}
+            <span className="tabular-nums" style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+              Synchronized up to step {totalSteps > 0 ? currentStep + 1 : 0} of {totalSteps}
             </span>
           </div>
         </div>
 
-        {/* Right Search & Actions */}
+        {/* Search & Copy */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {/* Search Filter */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              backgroundColor: '#070b14',
-              border: '1px solid #1e293b',
-              borderRadius: '6px',
-              padding: '4px 8px',
-              width: '180px'
+              backgroundColor: 'var(--bg-canvas)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '8px',
+              padding: '0 10px',
+              height: '32px',
+              width: '188px'
             }}
           >
-            <Search size={13} color="#64748b" />
+            <Search size={13} strokeWidth={1.5} color="var(--text-muted)" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter logs..."
+              placeholder="Filter logs"
+              aria-label="Filter console logs"
               style={{
                 backgroundColor: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#e2e8f0',
-                fontSize: '11px',
+                color: 'var(--text-primary)',
+                fontSize: '12px',
                 width: '100%',
                 fontFamily: 'inherit'
               }}
             />
           </div>
 
-          {/* Copy Button */}
           <button
+            type="button"
             onClick={handleCopy}
             disabled={logs.length === 0}
-            title="Copy Console Output"
+            title="Copy console output"
+            className="cf-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '5px',
-              backgroundColor: copied ? '#065f46' : '#1e293b',
-              color: copied ? '#34d399' : '#cbd5e1',
-              border: '1px solid #334155',
-              borderRadius: '6px',
-              padding: '5px 12px',
-              fontSize: '11px',
-              fontWeight: 600,
-              cursor: logs.length === 0 ? 'not-allowed' : 'pointer'
+              gap: '6px',
+              height: '32px',
+              backgroundColor: copied ? 'rgba(76, 195, 138, 0.14)' : 'var(--bg-surface-active)',
+              color: copied ? '#6ee7b7' : 'var(--text-primary)',
+              border: `1px solid ${copied ? 'rgba(76, 195, 138, 0.4)' : 'var(--border-subtle)'}`,
+              borderRadius: '8px',
+              padding: '0 12px',
+              fontSize: '12px',
+              fontWeight: 500,
+              cursor: logs.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: logs.length === 0 ? 0.5 : 1
             }}
           >
-            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {copied ? <Check size={13} strokeWidth={1.5} /> : <Copy size={13} strokeWidth={1.5} />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
       </div>
 
-      {/* Console Terminal Canvas */}
+      {/* Terminal Output */}
       <div
         style={{
           flex: 1,
           overflowY: 'auto',
           padding: '16px 20px',
-          fontFamily: 'var(--font-mono, monospace)',
+          fontFamily: 'var(--font-mono)',
           fontSize: '13px',
-          lineHeight: 1.8,
-          backgroundColor: '#050811',
+          lineHeight: 1.65,
+          backgroundColor: 'var(--bg-canvas)',
           display: 'flex',
           flexDirection: 'column',
           gap: '6px'
         }}
       >
-        {/* Runtime Error Diagnostic Banner if error present */}
         {error && (
           <div
             style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              borderRadius: '6px',
+              backgroundColor: '#221416',
+              border: '1px solid rgba(229, 72, 77, 0.35)',
+              borderRadius: '8px',
               padding: '10px 14px',
-              color: '#f87171',
+              color: '#f8898c',
               fontSize: '12.5px',
               marginBottom: '8px'
             }}
           >
-            <span style={{ fontWeight: 700 }}>{error.name}: </span>
-            <span>{error.message}</span>
+            <span style={{ fontWeight: 500 }}>{error.name}: </span>
+            <span style={{ color: 'var(--text-primary)' }}>{error.message}</span>
             {error.location && (
-              <span style={{ color: '#fca5a5', marginLeft: '6px' }}>
-                (line {error.location.line}, col {error.location.column})
+              <span style={{ color: '#fca5a5', marginLeft: '8px' }}>
+                (L{error.location.line}:{error.location.column})
               </span>
             )}
           </div>
@@ -209,20 +213,21 @@ export const ConsoleView: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'center',
               flex: 1,
-              color: '#475569',
-              gap: '10px',
+              color: 'var(--text-muted)',
+              fontFamily: 'var(--font-ui)',
+              gap: '8px',
               padding: '40px 0'
             }}
           >
-            <Ban size={28} color="#334155" />
+            <Ban size={24} strokeWidth={1.5} color="var(--text-muted)" />
             <div style={{ textAlign: 'center' }}>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b', fontWeight: 500 }}>
-                {searchQuery ? 'No console logs match your search.' : 'No console output at this step.'}
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                {searchQuery ? 'No console logs match filter' : 'No console output at this step'}
               </p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: '#475569' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
                 {logs.length > 0 && searchQuery
-                  ? 'Try clearing the search query.'
-                  : 'Execute your program or step forward until a console.log() call is executed.'}
+                  ? 'Clear the filter to see all recorded logs'
+                  : 'Execute code or step to a console.log() statement'}
               </p>
             </div>
           </div>
@@ -234,41 +239,40 @@ export const ConsoleView: React.FC = () => {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '12px',
-                padding: '6px 10px',
-                borderRadius: '5px',
-                backgroundColor: index % 2 === 0 ? 'rgba(255, 255, 255, 0.02)' : 'transparent',
-                borderLeft: '2px solid #34d399',
-                transition: 'background-color 0.1s ease'
+                padding: '8px 12px',
+                borderRadius: '8px',
+                backgroundColor: index % 2 === 0 ? 'var(--bg-panel)' : 'transparent',
+                borderLeft: '2px solid var(--accent-emerald)'
               }}
             >
-              {/* Step Link Badge */}
               <button
-                onClick={() => jumpToStep(log.step)}
-                title={`Jump to execution step ${log.step + 1}`}
+                type="button"
+                onClick={() => jumpToStep(log.displayStep)}
+                title={`Jump to step ${log.displayStep + 1}`}
+                className="cf-btn tabular-nums"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '3px',
-                  backgroundColor: '#1e293b',
-                  color: '#94a3b8',
-                  border: '1px solid #334155',
-                  borderRadius: '4px',
-                  padding: '1px 6px',
-                  fontSize: '10px',
-                  fontFamily: 'inherit',
+                  gap: '4px',
+                  backgroundColor: 'var(--bg-surface-active)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '6px',
+                  padding: '2px 8px',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-mono)',
                   cursor: 'pointer',
                   flexShrink: 0,
-                  marginTop: '2px'
+                  marginTop: '1px'
                 }}
               >
-                <span>Step {log.step + 1}</span>
-                <ArrowRight size={10} />
+                <span>Step {log.displayStep + 1}</span>
+                <ArrowRight size={11} strokeWidth={1.5} />
               </button>
 
-              {/* Log Output Text */}
               <div
                 style={{
-                  color: '#e2e8f0',
+                  color: 'var(--text-primary)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   flex: 1

@@ -8,7 +8,8 @@
 
 import { AdapterInput, QuestionType } from './aiContextAdapter.js';
 import { AiExplainResponse } from '../../server/schemas/ai.js';
-import { ExecutionEvent, ExecutionSnapshot } from '../engine/index.js';
+import { ExecutionEvent } from '../engine/index.js';
+import { formatTelemetryText } from '../utils/formatTelemetry.js';
 
 /**
  * Formats a value safely for human-readable pedagogical display.
@@ -23,6 +24,9 @@ function formatValue(val: any): string {
     return val.length > 5 ? `[${items}, … (+${val.length - 5} more)]` : `[${items}]`;
   }
   if (typeof val === 'object') {
+    if (typeof val.__ref === 'string') {
+      return `@${val.__ref}`;
+    }
     try {
       const keys = Object.keys(val);
       if (keys.length === 0) return '{}';
@@ -165,7 +169,7 @@ function explainStep(input: AdapterInput): AiExplainResponse {
       reasoningSteps.push(
         `Control flow directed into the block starting at Line ${line}.`,
         'Previous condition evaluation was satisfied.',
-        nextEvent ? `Next planned operation: ${nextEvent.description}.` : 'Executing statements inside the branch block.'
+        nextEvent ? `Next planned operation: ${formatTelemetryText(nextEvent.description)}.` : 'Executing statements inside the branch block.'
       );
       break;
     }
@@ -233,15 +237,17 @@ function explainStep(input: AdapterInput): AiExplainResponse {
       break;
     }
 
-    default:
-      directExplanation = `Executed step ${stepNumber} at line ${line}: ${currentEvent.description}.`;
+    default: {
+      const cleanDesc = formatTelemetryText(currentEvent.description);
+      directExplanation = `Executed step ${stepNumber} at line ${line}: ${cleanDesc}.`;
       jsConcept = 'Sequential Statement Evaluation';
       takeaway = 'JavaScript executes statements sequentially in single-threaded event-loop order.';
       reasoningSteps.push(
         `Evaluated AST node at Line ${line}.`,
-        `Event: ${currentEvent.description}.`,
-        nextEvent ? `Next step will evaluate: ${nextEvent.description}.` : 'Step evaluation completed.'
+        `Event: ${cleanDesc}.`,
+        nextEvent ? `Next step will evaluate: ${formatTelemetryText(nextEvent.description)}.` : 'Step evaluation completed.'
       );
+    }
   }
 
   const stackSummary = currentSnapshot?.callStack && currentSnapshot.callStack.length > 0

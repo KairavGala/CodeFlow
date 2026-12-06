@@ -1,8 +1,8 @@
 /**
- * CodeFlow — Execution Studio Master Workspace (M7)
- * 
+ * CodeFlow — Execution Studio Master Workspace
+ *
  * The primary interactive visual programming laboratory.
- * Connects PlaybackController, VisualStateAdapter, and specialized visualizers:
+ * Connects PlaybackController, VisualStateAdapter, and specialized visualisers:
  * Execution Map, Control Flow / Decisions, Loop Engine, Function Stack, and Memory Heap.
  */
 
@@ -10,6 +10,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { useAiStore } from '../../store/aiStore.js';
 import { adaptExecutionVisualState } from '../../visualisation/index.js';
+import { extractBuiltinHeapOwners, formatTelemetryText } from '../../utils/formatTelemetry.js';
 import { DecisionVisualiser } from './DecisionVisualiser.js';
 import { LoopVisualiser } from './LoopVisualiser.js';
 import { FunctionVisualiser } from './FunctionVisualiser.js';
@@ -21,7 +22,7 @@ import {
   Repeat,
   Layers,
   Database,
-  Sparkles,
+  MessageSquareCode,
   Maximize2,
   Minimize2,
   Activity
@@ -40,6 +41,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
 }) => {
   const session = useWorkspaceStore((s) => s.session);
   const currentStep = useWorkspaceStore((s) => s.currentStep);
+  const currentSnapshot = useWorkspaceStore((s) => s.currentSnapshot);
   const jumpToStep = useWorkspaceStore((s) => s.jumpToStep);
   const selectedHeapId = useWorkspaceStore((s) => s.selectedHeapId);
   const setSelectedHeapId = useWorkspaceStore((s) => s.setSelectedHeapId);
@@ -48,12 +50,14 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
   const [activeLens, setActiveLens] = useState<StudioLens>('map');
   const [autoLens, setAutoLens] = useState<boolean>(true);
 
-  // Compute visual state deterministically for current session and step
   const visualState = useMemo(() => {
     return adaptExecutionVisualState(session, currentStep);
   }, [session, currentStep]);
 
-  // Auto-switch lens to match current step activity if autoLens is active
+  const builtinHeapOwners = useMemo(() => {
+    return extractBuiltinHeapOwners(currentSnapshot, visualState.variables);
+  }, [currentSnapshot, visualState.variables]);
+
   useEffect(() => {
     if (!autoLens || !visualState.currentEvent) return;
     const type = visualState.currentEvent.type;
@@ -77,77 +81,68 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
     {
       id: 'map',
       label: 'Execution Map',
-      icon: <Compass size={13} />,
+      icon: <Compass size={14} strokeWidth={1.5} />,
       badge: visualState.executionMap.nodes.length || undefined
     },
     {
       id: 'decisions',
       label: 'Decisions',
-      icon: <GitBranch size={13} />,
+      icon: <GitBranch size={14} strokeWidth={1.5} />,
       badge: visualState.decisionHistory.length || undefined
     },
     {
       id: 'loops',
       label: 'Loops',
-      icon: <Repeat size={13} />,
-      badge: visualState.loop ? `#${visualState.loop.currentIteration}` : undefined
+      icon: <Repeat size={14} strokeWidth={1.5} />,
+      badge: visualState.loop ? `${visualState.loop.currentIteration}` : undefined
     },
     {
       id: 'functions',
       label: 'Functions',
-      icon: <Layers size={13} />,
+      icon: <Layers size={14} strokeWidth={1.5} />,
       badge: visualState.callStack.length || undefined
     },
     {
       id: 'memory',
       label: 'Memory',
-      icon: <Database size={13} />,
+      icon: <Database size={14} strokeWidth={1.5} />,
       badge: Object.keys(visualState.heapEntities).length || undefined
     }
   ];
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        width: '100%',
-        backgroundColor: '#0a0f1d',
-        border: '1px solid #1e293b',
-        borderRadius: '8px',
-        overflow: 'hidden'
-      }}
-    >
+    <div className="panel-container" style={{ height: '100%', width: '100%' }}>
       {/* 1. Studio Navigation Header */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '6px 10px',
-          backgroundColor: '#080c16',
-          borderBottom: '1px solid #1e293b',
+          minHeight: '38px',
+          padding: '4px 12px',
+          backgroundColor: 'var(--bg-panel-header)',
+          borderBottom: '1px solid var(--border-subtle)',
           flexShrink: 0,
           gap: '8px',
           overflowX: 'auto',
           scrollbarWidth: 'none'
         }}
       >
-        {/* Left: Studio Brand + Lenses Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', paddingRight: '8px', borderRight: '1px solid #1e293b', flexShrink: 0 }}>
-            <Activity size={14} color="#38bdf8" />
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#f1f5f9', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-              STUDIO
+        {/* Left: Studio Label + Lens Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingRight: '10px', borderRight: '1px solid var(--border-subtle)', flexShrink: 0 }}>
+            <Activity size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
+            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+              Studio
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 1 }}>
             {LENSES.map((lens) => {
               const isActive = activeLens === lens.id;
               return (
                 <button
+                  type="button"
                   key={lens.id}
                   onClick={() => {
                     setActiveLens(lens.id);
@@ -155,34 +150,36 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
                   }}
                   title={lens.label}
                   aria-label={lens.label}
+                  className="cf-btn"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '3px 7px',
-                    borderRadius: '5px',
-                    backgroundColor: isActive ? '#0f172a' : 'transparent',
-                    border: `1px solid ${isActive ? '#0284c7' : 'transparent'}`,
-                    color: isActive ? '#38bdf8' : '#94a3b8',
-                    fontSize: '11px',
-                    fontWeight: isActive ? 600 : 500,
+                    gap: '6px',
+                    height: '28px',
+                    padding: '0 8px',
+                    borderRadius: '6px',
+                    backgroundColor: isActive ? 'var(--bg-surface-active)' : 'transparent',
+                    border: `1px solid ${isActive ? 'var(--border-muted)' : 'transparent'}`,
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    fontSize: '12px',
+                    fontWeight: isActive ? 500 : 400,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
-                    transition: 'all 0.15s ease'
+                    boxShadow: isActive ? 'var(--highlight-top)' : 'none'
                   }}
                 >
-                  {lens.icon}
+                  <span style={{ color: isActive ? 'var(--accent-cyan)' : 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
+                    {lens.icon}
+                  </span>
                   <span className="studio-lens-text">{lens.label}</span>
                   {lens.badge !== undefined && (
                     <span
+                      className="tabular-nums"
                       style={{
-                        fontSize: '9px',
-                        padding: '1px 5px',
-                        borderRadius: '999px',
-                        backgroundColor: isActive ? '#0369a1' : '#1e293b',
-                        color: isActive ? '#ffffff' : '#94a3b8',
-                        fontWeight: 600
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-mono)',
+                        color: isActive ? 'var(--text-primary)' : 'var(--text-muted)'
                       }}
                     >
                       {lens.badge}
@@ -194,107 +191,127 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
           </div>
         </div>
 
-        {/* Right: Auto-Lens Pill + Focus Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+        {/* Right: Auto-lens toggle + Optional Focus Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
+            type="button"
             onClick={() => setAutoLens(!autoLens)}
             title="Auto-switch visualization lens based on executing statement type"
+            className="cf-btn"
             style={{
-              fontSize: '10px',
-              padding: '2px 7px',
-              borderRadius: '4px',
-              backgroundColor: autoLens ? '#064e3b' : '#1e293b',
-              color: autoLens ? '#34d399' : '#94a3b8',
-              border: `1px solid ${autoLens ? '#059669' : '#334155'}`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              height: '26px',
+              fontSize: '11px',
+              padding: '0 8px',
+              borderRadius: '6px',
+              backgroundColor: autoLens ? 'var(--bg-surface-active)' : 'transparent',
+              color: autoLens ? 'var(--text-primary)' : 'var(--text-muted)',
+              border: '1px solid var(--border-subtle)',
               cursor: 'pointer',
-              fontWeight: 600
+              fontWeight: 500,
+              whiteSpace: 'nowrap'
             }}
           >
-            AUTO-LENS {autoLens ? 'ON' : 'OFF'}
+            <span
+              aria-hidden="true"
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: autoLens ? 'var(--accent-emerald)' : 'var(--text-muted)'
+              }}
+            />
+            <span>Auto-lens</span>
           </button>
 
           {onToggleFocusMode && (
             <button
+              type="button"
               onClick={onToggleFocusMode}
               title={isFocusMode ? 'Restore standard multi-panel layout' : 'Maximize Execution Studio focus mode'}
+              className="cf-btn"
               style={{
-                background: 'none',
-                border: 'none',
-                color: '#64748b',
+                background: 'transparent',
+                border: '1px solid transparent',
+                color: 'var(--text-secondary)',
                 cursor: 'pointer',
                 padding: '4px',
-                borderRadius: '4px',
+                borderRadius: '6px',
                 display: 'flex',
                 alignItems: 'center'
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#f1f5f9')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
             >
-              {isFocusMode ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              {isFocusMode ? <Minimize2 size={14} strokeWidth={1.5} /> : <Maximize2 size={14} strokeWidth={1.5} />}
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Telemetry HUD Bar */}
+      {/* 2. Telemetry HUD Strip */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '6px 12px',
-          backgroundColor: '#0c1324',
-          borderBottom: '1px solid #162035',
-          fontSize: '11px',
-          color: '#94a3b8',
+          backgroundColor: 'var(--bg-subtle)',
+          borderBottom: '1px solid var(--border-subtle)',
+          fontSize: '12px',
+          color: 'var(--text-secondary)',
           flexShrink: 0,
-          gap: '8px',
+          gap: '12px',
           overflowX: 'auto',
           scrollbarWidth: 'none'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span
-            style={{
-              color: '#38bdf8',
-              fontWeight: 600,
-              backgroundColor: '#0c2238',
-              padding: '1px 6px',
-              borderRadius: '4px',
-              border: '1px solid #0369a1'
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <span className="badge badge-neutral" style={{ flexShrink: 0, color: 'var(--accent-cyan)' }}>
             {visualState.aiContext.activeConcept}
           </span>
-          <span style={{ color: '#cbd5e1' }}>
-            {visualState.aiContext.visualSummary}
+          <span
+            title={formatTelemetryText(visualState.aiContext.visualSummary)}
+            style={{
+              color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '11.5px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {formatTelemetryText(visualState.aiContext.visualSummary)}
           </span>
         </div>
 
-        {/* AI Quick Prompt */}
+        {/* Local Explain Quick Trigger */}
         {visualState.aiContext.suggestedActions.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span style={{ fontSize: '10.5px', color: '#64748b' }}>Quick Action:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
             {visualState.aiContext.suggestedActions.slice(0, 1).map((act, i) => (
               <button
+                type="button"
                 key={i}
                 onClick={() => askAiQuestion(act.questionType as any, act.prompt)}
                 title={act.prompt}
+                className="cf-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  backgroundColor: '#172554',
-                  border: '1px solid #1d4ed8',
-                  borderRadius: '4px',
-                  padding: '2px 8px',
-                  color: '#93c5fd',
-                  fontSize: '10.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
+                  gap: '6px',
+                  height: '24px',
+                  backgroundColor: 'var(--bg-surface-active)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '6px',
+                  padding: '0 8px',
+                  color: 'var(--text-primary)',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
                 }}
               >
-                <Sparkles size={10} color="#38bdf8" />
+                <MessageSquareCode size={12} strokeWidth={1.5} color="var(--accent-cyan)" />
                 <span>{act.label}</span>
               </button>
             ))}
@@ -303,7 +320,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
       </div>
 
       {/* 3. Active Lens Workspace */}
-      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', backgroundColor: 'var(--bg-panel)' }}>
         {activeLens === 'map' && (
           <ExecutionMap
             map={visualState.executionMap}
@@ -343,6 +360,7 @@ export const ExecutionStudio: React.FC<ExecutionStudioProps> = ({
             variables={visualState.variables}
             selectedHeapId={selectedHeapId}
             onSelectHeapId={setSelectedHeapId}
+            builtinOwners={builtinHeapOwners}
           />
         )}
       </div>

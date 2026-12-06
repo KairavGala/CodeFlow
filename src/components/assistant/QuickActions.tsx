@@ -1,15 +1,15 @@
 /**
- * CodeFlow — Context-Aware AI Quick Actions Bar
- * 
+ * CodeFlow — Context-Aware Quick Actions Bar
+ *
  * Inspects active runtime state and dynamically surfaces targeted questions
- * (e.g., branch decisions, variable mutations, error explanations) for 1-click tutoring.
+ * for 1-click local deterministic tutoring.
  */
 
 import React from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import { useAiStore } from '../../store/aiStore.js';
 import {
-  Sparkles,
+  MessageSquareCode,
   GitBranch,
   Variable,
   Layers,
@@ -53,16 +53,16 @@ export const QuickActions: React.FC = () => {
         style={{
           padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle)',
-          backgroundColor: '#0a0e17',
+          backgroundColor: 'var(--bg-subtle)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          fontSize: '11px',
-          color: '#64748b'
+          fontSize: '11.5px',
+          color: 'var(--text-muted)'
         }}
       >
-        <Play size={12} color="#0284c7" />
-        <span>Click <strong>Execute</strong> above to generate runtime data and unlock quick actions.</span>
+        <Play size={12} strokeWidth={1.5} color="var(--accent-cyan)" />
+        <span>Execute code to unlock quick explanations</span>
       </div>
     );
   }
@@ -72,171 +72,123 @@ export const QuickActions: React.FC = () => {
       style={{
         padding: '8px 12px',
         borderTop: '1px solid var(--border-subtle)',
-        backgroundColor: '#0a0e17',
+        backgroundColor: 'var(--bg-subtle)',
         display: 'flex',
         flexWrap: 'wrap',
         gap: '6px',
         alignItems: 'center'
       }}
     >
-      <span
-        style={{
-          fontSize: '10px',
-          color: '#64748b',
-          textTransform: 'uppercase',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          marginRight: '2px'
-        }}
-      >
-        Quick:
+      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, marginRight: '2px' }}>
+        Quick
       </span>
 
-      {/* 1. Explain This Step */}
       <button
+        type="button"
         onClick={() => handleAction('step')}
         disabled={isLoading || !hasExecuted}
-        title="Explain what happens at this exact execution step"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '5px',
-          backgroundColor: '#131b2e',
-          color: '#38bdf8',
-          border: '1px solid #1e3a5f',
-          borderRadius: '4px',
-          padding: '3px 8px',
-          fontSize: '11px',
-          fontWeight: 500,
-          cursor: isLoading ? 'not-allowed' : 'pointer'
-        }}
+        title="Explain this step"
+        className="cf-btn"
+        style={quickBtnStyle('cyan', isLoading)}
       >
-        <Sparkles size={11} />
-        <span>Explain Step</span>
+        <MessageSquareCode size={12} strokeWidth={1.5} />
+        <span>Explain step</span>
       </button>
 
-      {/* 2. Explain Error (High Priority if Error Active) */}
       {hasError && (
         <button
+          type="button"
           onClick={() => handleAction('error')}
           disabled={isLoading}
-          title="Explain the cause of this runtime error and how to fix it"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            backgroundColor: '#261217',
-            color: '#fb7185',
-            border: '1px solid #881337',
-            borderRadius: '4px',
-            padding: '3px 8px',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: isLoading ? 'not-allowed' : 'pointer'
-          }}
+          title="Explain this runtime error"
+          className="cf-btn"
+          style={quickBtnStyle('rose', isLoading)}
         >
-          <AlertTriangle size={11} />
-          <span>Explain Error</span>
+          <AlertTriangle size={12} strokeWidth={1.5} />
+          <span>Explain error</span>
         </button>
       )}
 
-      {/* 3. Why Did This Branch Execute? */}
       {isBranchEvent && (
         <button
+          type="button"
           onClick={() => handleAction('branch')}
           disabled={isLoading}
-          title="Explain condition evaluation and branching decision"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            backgroundColor: '#1a1829',
-            color: '#c084fc',
-            border: '1px solid #4c1d95',
-            borderRadius: '4px',
-            padding: '3px 8px',
-            fontSize: '11px',
-            fontWeight: 500,
-            cursor: isLoading ? 'not-allowed' : 'pointer'
-          }}
+          title="Explain branch condition"
+          className="cf-btn"
+          style={quickBtnStyle('purple', isLoading)}
         >
-          <GitBranch size={11} />
+          <GitBranch size={12} strokeWidth={1.5} />
           <span>Why this branch?</span>
         </button>
       )}
 
-      {/* 4. Explain Variable Change */}
       {isVariableEvent && (
         <button
+          type="button"
           onClick={() => handleAction('variable')}
           disabled={isLoading}
-          title={`Explain what changed with ${currentEvent?.variable || 'variable'}`}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            backgroundColor: '#10221c',
-            color: '#34d399',
-            border: '1px solid #064e3b',
-            borderRadius: '4px',
-            padding: '3px 8px',
-            fontSize: '11px',
-            fontWeight: 500,
-            cursor: isLoading ? 'not-allowed' : 'pointer'
-          }}
+          title={`Explain ${currentEvent?.variable || 'variable'} update`}
+          className="cf-btn"
+          style={quickBtnStyle('emerald', isLoading)}
         >
-          <Variable size={11} />
+          <Variable size={12} strokeWidth={1.5} />
           <span>Variable change</span>
         </button>
       )}
 
-      {/* 5. Explain Function Call */}
       {isFunctionEvent && (
         <button
+          type="button"
           onClick={() => handleAction('function')}
           disabled={isLoading}
-          title="Explain active function invocation and stack frames"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            backgroundColor: '#261e12',
-            color: '#fbbf24',
-            border: '1px solid #78350f',
-            borderRadius: '4px',
-            padding: '3px 8px',
-            fontSize: '11px',
-            fontWeight: 500,
-            cursor: isLoading ? 'not-allowed' : 'pointer'
-          }}
+          title="Explain active function stack"
+          className="cf-btn"
+          style={quickBtnStyle('amber', isLoading)}
         >
-          <Layers size={11} />
+          <Layers size={12} strokeWidth={1.5} />
           <span>Explain call</span>
         </button>
       )}
 
-      {/* 6. Summarise Entire Execution */}
       <button
+        type="button"
         onClick={() => handleAction('summary')}
         disabled={isLoading || !hasExecuted}
-        title="Summarise the entire program execution and data flow"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '5px',
-          backgroundColor: '#161922',
-          color: '#94a3b8',
-          border: '1px solid #2d3748',
-          borderRadius: '4px',
-          padding: '3px 8px',
-          fontSize: '11px',
-          fontWeight: 500,
-          cursor: isLoading ? 'not-allowed' : 'pointer'
-        }}
+        title="Summarise program execution"
+        className="cf-btn"
+        style={quickBtnStyle('neutral', isLoading)}
       >
-        <FileText size={11} />
+        <FileText size={12} strokeWidth={1.5} />
         <span>Summarise</span>
       </button>
     </div>
   );
 };
+
+function quickBtnStyle(tone: 'cyan' | 'rose' | 'purple' | 'emerald' | 'amber' | 'neutral', disabled: boolean): React.CSSProperties {
+  const toneColors: Record<typeof tone, string> = {
+    cyan: '#7dd3fc',
+    rose: '#f8898c',
+    purple: '#c4b5fd',
+    emerald: '#6ee7b7',
+    amber: '#f3c669',
+    neutral: 'var(--text-secondary)'
+  };
+
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '5px',
+    height: '26px',
+    backgroundColor: 'var(--bg-surface-active)',
+    color: toneColors[tone],
+    border: '1px solid var(--border-subtle)',
+    borderRadius: '6px',
+    padding: '0 8px',
+    fontSize: '11.5px',
+    fontWeight: 500,
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    whiteSpace: 'nowrap'
+  };
+}

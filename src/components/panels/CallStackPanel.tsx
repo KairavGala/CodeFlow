@@ -1,6 +1,6 @@
 /**
  * CodeFlow — Call Stack Panel Component
- * 
+ *
  * Renders active stack frames, recursive invocations, call sites,
  * and highlights the top active execution context.
  */
@@ -17,39 +17,38 @@ export const CallStackPanel: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers2 size={14} color="#a855f7" />
-          <span>Call Stack</span>
+          <Layers2 size={14} strokeWidth={1.5} color="var(--accent-purple)" />
+          <span style={{ color: 'var(--text-primary)' }}>Call stack</span>
         </div>
-        <span style={{ fontSize: '10px', color: '#64748b' }}>
-          Depth: {callStack.length + 1}
+        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          Depth {callStack.length + 1}
         </span>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {callStack.length === 0 ? (
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '8px 10px',
-              backgroundColor: '#0d131f',
+              gap: '10px',
+              padding: '10px 12px',
+              backgroundColor: 'var(--bg-canvas)',
               border: '1px solid var(--border-subtle)',
-              borderRadius: '5px'
+              borderRadius: '8px'
             }}
           >
-            <Terminal size={14} color="#38bdf8" />
+            <Terminal size={15} strokeWidth={1.5} color="var(--accent-cyan)" />
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
                 (global context)
               </div>
-              <div style={{ fontSize: '10px', color: '#64748b' }}>
-                Main top-level program script
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                Top-level program execution frame
               </div>
             </div>
           </div>
         ) : (
-          // Reverse order: top of stack (most recently pushed) at top
           [...callStack].reverse().map((frame, index) => {
             const isTop = index === 0;
 
@@ -57,51 +56,50 @@ export const CallStackPanel: React.FC = () => {
               <div
                 key={frame.frameId}
                 style={{
-                  padding: '8px 10px',
-                  backgroundColor: isTop ? 'rgba(168, 85, 247, 0.1)' : '#0d131f',
-                  border: `1px solid ${isTop ? '#a855f7' : 'var(--border-subtle)'}`,
-                  borderRadius: '5px',
+                  padding: '10px 12px',
+                  backgroundColor: isTop ? 'rgba(167, 139, 250, 0.08)' : 'var(--bg-canvas)',
+                  border: `1px solid ${isTop ? 'rgba(167, 139, 250, 0.45)' : 'var(--border-subtle)'}`,
+                  borderRadius: '8px',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between'
+                  justifyContent: 'space-between',
+                  gap: '8px'
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span
                       style={{
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: isTop ? '#c084fc' : '#e2e8f0',
+                        fontSize: '12.5px',
+                        fontWeight: 500,
+                        color: isTop ? '#d8b4fe' : 'var(--text-primary)',
                         fontFamily: 'var(--font-mono)'
                       }}
                     >
                       {frame.functionName}()
                     </span>
-                    {isTop && (
-                      <span className="badge badge-purple" style={{ fontSize: '8px' }}>
-                        ACTIVE
-                      </span>
-                    )}
+                    {isTop && <span className="badge badge-purple">Active</span>}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#64748b', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
-                    Frame: {frame.frameId} • Env: {frame.environmentId}
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+                    {frame.frameId} · {frame.environmentId}
                   </div>
                 </div>
 
                 {frame.callLocation && (
                   <div
+                    className="tabular-nums"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '3px',
-                      fontSize: '10px',
-                      color: '#94a3b8',
-                      fontFamily: 'var(--font-mono)'
+                      gap: '4px',
+                      fontSize: '11px',
+                      color: 'var(--text-secondary)',
+                      fontFamily: 'var(--font-mono)',
+                      flexShrink: 0
                     }}
                   >
-                    <MapPin size={11} color="#38bdf8" />
-                    <span>Ln {frame.callLocation.line}</span>
+                    <MapPin size={12} strokeWidth={1.5} color="var(--accent-cyan)" />
+                    <span>L{frame.callLocation.line}</span>
                   </div>
                 )}
               </div>

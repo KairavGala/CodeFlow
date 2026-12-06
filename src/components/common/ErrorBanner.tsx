@@ -1,13 +1,13 @@
 /**
  * CodeFlow — Error & Alert Banner Component
- * 
- * Surfaces clean, user-friendly diagnostic notices for syntax errors,
- * unsupported language constructs, runtime exceptions, and resource ceilings.
+ *
+ * Surfaces diagnostic notices for syntax errors, unsupported language constructs,
+ * runtime exceptions, and resource ceilings.
  */
 
 import React from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import { AlertTriangle, XCircle, AlertOctagon, X } from 'lucide-react';
+import { AlertOctagon, X } from 'lucide-react';
 
 export const ErrorBanner: React.FC = () => {
   const error = useWorkspaceStore((s) => s.error);
@@ -20,60 +20,65 @@ export const ErrorBanner: React.FC = () => {
 
   return (
     <div
+      role="alert"
       style={{
-        backgroundColor: '#1a0d14',
-        borderBottom: '1px solid #f43f5e',
+        backgroundColor: '#221416',
+        borderBottom: '1px solid rgba(229, 72, 77, 0.45)',
         padding: '8px 16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        color: '#f8fafc',
+        gap: '12px',
+        color: 'var(--text-primary)',
         fontSize: '12px',
         userSelect: 'none'
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <AlertOctagon size={16} color="#f43f5e" />
-        <span
-          className="badge badge-rose"
-          style={{ textTransform: 'uppercase', fontSize: '9px' }}
-        >
-          {error.category || 'RUNTIME_ERROR'}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flexWrap: 'wrap' }}>
+        <AlertOctagon size={15} strokeWidth={1.5} color="var(--accent-rose)" style={{ flexShrink: 0 }} />
+        <span className="badge badge-rose">
+          {(error.category || 'Runtime error').replace(/_/g, ' ')}
         </span>
-        <span style={{ fontWeight: 600, color: '#fca5a5', fontFamily: 'var(--font-mono)' }}>
+        <span style={{ fontWeight: 500, color: '#fca5a5', fontFamily: 'var(--font-mono)' }}>
           {error.name}:
         </span>
-        <span style={{ color: '#f1f5f9' }}>{error.message}</span>
+        <span style={{ color: 'var(--text-primary)' }}>{error.message}</span>
         {error.location && (
           <span
+            className="tabular-nums"
             style={{
               fontSize: '11px',
               fontFamily: 'var(--font-mono)',
-              color: '#f87171',
-              backgroundColor: 'rgba(244, 63, 94, 0.15)',
-              padding: '1px 6px',
-              borderRadius: '3px'
+              color: '#f8898c',
+              backgroundColor: 'rgba(229, 72, 77, 0.14)',
+              padding: '2px 6px',
+              borderRadius: '4px'
             }}
           >
-            Line {error.location.line}, Column {error.location.column}
+            L{error.location.line}:{error.location.column}
           </span>
         )}
       </div>
 
       <button
+        type="button"
         onClick={() => resetExecution()}
-        title="Dismiss Error"
+        title="Dismiss error"
+        aria-label="Dismiss error"
+        className="cf-btn"
         style={{
           background: 'transparent',
           border: 'none',
-          color: '#f87171',
+          color: '#f8898c',
           cursor: 'pointer',
-          padding: '2px',
+          padding: '4px',
+          borderRadius: '6px',
           display: 'flex',
-          alignItems: 'center'
+          alignItems: 'center',
+          flexShrink: 0
         }}
       >
-        <X size={15} />
+        <X size={15} strokeWidth={1.5} />
       </button>
     </div>
   );

@@ -1,8 +1,7 @@
 /**
- * CodeFlow — Keyboard Shortcuts Help Modal (M9)
- * 
- * Accessible keyboard shortcut cheatsheet. Can be triggered with '?' or
- * via the navigation bar help button.
+ * CodeFlow — Keyboard Shortcuts Help Modal
+ *
+ * Accessible keyboard shortcut reference. Triggered with '?' or via the navbar.
  */
 
 import React, { useEffect } from 'react';
@@ -16,10 +15,10 @@ interface ShortcutGroup {
 
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    category: 'Execution & Playback',
+    category: 'Execution & playback',
     items: [
       { keyCombo: ['Ctrl', 'Enter'], description: 'Execute program in Web Worker' },
-      { keyCombo: ['Space'], description: 'Play / Pause stepping playback' },
+      { keyCombo: ['Space'], description: 'Play or pause stepping' },
       { keyCombo: ['→'], description: 'Step forward one instruction' },
       { keyCombo: ['←'], description: 'Step backward one instruction' },
       { keyCombo: ['Home'], description: 'Jump to first step' },
@@ -28,20 +27,20 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ]
   },
   {
-    category: 'Primary Workspace Views',
+    category: 'Workspace views',
     items: [
-      { keyCombo: ['Alt', '1'], description: 'Code View (Editor & Visualisation Split)' },
-      { keyCombo: ['Alt', '2'], description: 'Visualise View (Full-Width Studio Canvas)' },
-      { keyCombo: ['Alt', '3'], description: 'Inspect View (Scopes, Call Stack & Heap)' },
-      { keyCombo: ['Alt', '4'], description: 'Console View (Full-Size Output Terminal)' }
+      { keyCombo: ['Alt', '1'], description: 'Code view (Editor & Studio split)' },
+      { keyCombo: ['Alt', '2'], description: 'Visualise view (Full-width Studio)' },
+      { keyCombo: ['Alt', '3'], description: 'Inspect view (Scopes, Stack & Heap)' },
+      { keyCombo: ['Alt', '4'], description: 'Console view (Output terminal)' }
     ]
   },
   {
-    category: 'General & Assistance',
+    category: 'General & assistance',
     items: [
-      { keyCombo: ['?'], description: 'Toggle this keyboard shortcuts dialog' },
-      { keyCombo: ['Ctrl', 'I'], description: 'Toggle AI Tutor Assistant' },
-      { keyCombo: ['Esc'], description: 'Close modals, tooltips or sidebars' }
+      { keyCombo: ['?'], description: 'Toggle keyboard shortcuts' },
+      { keyCombo: ['Ctrl', 'I'], description: 'Toggle AI Tutor drawer' },
+      { keyCombo: ['Esc'], description: 'Close active dialog' }
     ]
   }
 ];
@@ -78,8 +77,8 @@ export const KeyboardShortcutsModal: React.FC = () => {
       <div
         className="modal-content"
         style={{
-          maxWidth: '560px',
-          boxShadow: '0 20px 48px rgba(0, 0, 0, 0.7)'
+          maxWidth: '720px',
+          maxHeight: '90vh'
         }}
       >
         {/* Header */}
@@ -88,111 +87,60 @@ export const KeyboardShortcutsModal: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '16px 20px',
-            borderBottom: '1px solid #1e293b',
-            backgroundColor: '#0c111c'
+            padding: '14px 20px',
+            borderBottom: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-panel-header)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Keyboard size={18} color="#38bdf8" />
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
-              Keyboard Shortcuts
+            <Keyboard size={16} strokeWidth={1.5} color="var(--accent-cyan)" />
+            <h3 style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
+              Keyboard shortcuts
             </h3>
           </div>
 
           <button
+            type="button"
             onClick={close}
+            title="Close (Esc)"
+            aria-label="Close keyboard shortcuts"
+            className="cf-btn"
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#64748b',
+              color: 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              padding: '4px'
+              padding: '4px',
+              borderRadius: '6px'
             }}
-            title="Close (Esc)"
-            aria-label="Close keyboard shortcuts"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Content */}
+        {/* Responsive 2-column Grid Content so all 14 shortcuts fit comfortably on laptop heights */}
         <div
+          className="shortcuts-grid"
           style={{
             padding: '20px',
-            maxHeight: '70vh',
             overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '20px'
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '16px',
+            alignItems: 'start',
+            backgroundColor: 'var(--bg-panel)'
           }}
         >
-          {SHORTCUT_GROUPS.map((group, idx) => (
-            <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: '#38bdf8',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em'
-                }}
-              >
-                {group.category}
-              </span>
+          {/* Left column: Execution & Playback */}
+          <div>{renderGroup(SHORTCUT_GROUPS[0])}</div>
 
-              <div
-                style={{
-                  backgroundColor: '#0a0e17',
-                  border: '1px solid #1e293b',
-                  borderRadius: '6px',
-                  overflow: 'hidden'
-                }}
-              >
-                {group.items.map((item, itemIdx) => (
-                  <div
-                    key={itemIdx}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 14px',
-                      borderBottom:
-                        itemIdx < group.items.length - 1
-                          ? '1px solid rgba(255, 255, 255, 0.04)'
-                          : 'none'
-                    }}
-                  >
-                    <span style={{ fontSize: '12.5px', color: '#cbd5e1' }}>
-                      {item.description}
-                    </span>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      {item.keyCombo.map((k, kIdx) => (
-                        <kbd
-                          key={kIdx}
-                          style={{
-                            backgroundColor: '#1e293b',
-                            border: '1px solid #334155',
-                            borderRadius: '4px',
-                            padding: '2px 7px',
-                            fontSize: '11px',
-                            fontFamily: 'var(--font-mono, monospace)',
-                            color: '#f1f5f9',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.4)'
-                          }}
-                        >
-                          {k}
-                        </kbd>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+          {/* Right column: Workspace Views + General & Assistance */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {renderGroup(SHORTCUT_GROUPS[1])}
+            {renderGroup(SHORTCUT_GROUPS[2])}
+          </div>
         </div>
 
         {/* Footer */}
@@ -202,27 +150,84 @@ export const KeyboardShortcutsModal: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'flex-end',
             padding: '12px 20px',
-            borderTop: '1px solid #1e293b',
-            backgroundColor: '#0a0e17'
+            borderTop: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-panel-header)'
           }}
         >
           <button
+            type="button"
             onClick={close}
+            className="cf-btn"
             style={{
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
+              height: '32px',
+              backgroundColor: 'var(--text-primary)',
+              color: 'var(--bg-canvas)',
               border: 'none',
-              borderRadius: '6px',
-              padding: '6px 16px',
+              borderRadius: '8px',
+              padding: '0 16px',
               fontSize: '12px',
-              fontWeight: 600,
+              fontWeight: 500,
               cursor: 'pointer'
             }}
           >
-            Got it
+            Done
           </button>
         </div>
       </div>
     </div>
   );
 };
+
+function renderGroup(group: ShortcutGroup) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <span
+        style={{
+          fontSize: '12px',
+          fontWeight: 500,
+          color: 'var(--text-secondary)'
+        }}
+      >
+        {group.category}
+      </span>
+
+      <div
+        style={{
+          backgroundColor: 'var(--bg-canvas)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: '8px',
+          overflow: 'hidden'
+        }}
+      >
+        {group.items.map((item, itemIdx) => (
+          <div
+            key={itemIdx}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '8px 12px',
+              borderBottom:
+                itemIdx < group.items.length - 1
+                  ? '1px solid var(--border-subtle)'
+                  : 'none'
+            }}
+          >
+            <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>
+              {item.description}
+            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              {item.keyCombo.map((k, kIdx) => (
+                <kbd key={kIdx} className="kbd-keycap">
+                  {k}
+                </kbd>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

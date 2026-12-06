@@ -1,13 +1,14 @@
 /**
  * CodeFlow — Simulated Heap & Memory Panel Component
- * 
- * Visualizes dynamic heap objects, arrays, property key-values, array elements,
+ *
+ * Visualises dynamic heap objects, arrays, property key-values, array elements,
  * pointer aliasing, and shared reference relationships.
  */
 
 import React, { useState } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import { Database, Box, ChevronDown, ChevronRight, Hash, Link2 } from 'lucide-react';
+import { formatRuntimeValue } from '../../utils/formatTelemetry.js';
+import { Database, Box, ChevronDown, ChevronRight, Link2 } from 'lucide-react';
 import { HeapEntitySnapshot } from '../../engine/types/snapshot.js';
 
 export const HeapPanel: React.FC = () => {
@@ -28,7 +29,6 @@ export const HeapPanel: React.FC = () => {
   const heapMap = currentSnapshot?.heap || {};
   const heapList = Object.values(heapMap);
 
-  // Compute reference map: which variables point to each heap ID in the active environments
   const referencingVariables: Record<string, string[]> = {};
   if (currentSnapshot?.environments) {
     for (const env of Object.values(currentSnapshot.environments)) {
@@ -50,11 +50,11 @@ export const HeapPanel: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Database size={14} color="#f59e0b" />
-          <span>Heap Memory</span>
+          <Database size={14} strokeWidth={1.5} color="var(--accent-amber)" />
+          <span style={{ color: 'var(--text-primary)' }}>Heap memory</span>
         </div>
-        <span style={{ fontSize: '10px', color: '#64748b' }}>
-          {heapList.length} {heapList.length === 1 ? 'Allocation' : 'Allocations'}
+        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          {heapList.length} {heapList.length === 1 ? 'allocation' : 'allocations'}
         </span>
       </div>
 
@@ -62,15 +62,19 @@ export const HeapPanel: React.FC = () => {
         {heapList.length === 0 ? (
           <div
             style={{
-              padding: '24px 16px',
+              padding: '32px 16px',
               textAlign: 'center',
-              color: '#64748b',
-              fontSize: '12px'
+              color: 'var(--text-muted)',
+              fontSize: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px'
             }}
           >
-            <Database size={24} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
-            No heap allocations.<br />
-            Objects and arrays allocated with literal syntax will appear here.
+            <Database size={20} strokeWidth={1.5} color="var(--text-muted)" />
+            <div style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>No heap allocations</div>
+            <div>Objects and arrays created during execution appear here</div>
           </div>
         ) : (
           heapList.map((entity) => {
@@ -84,79 +88,78 @@ export const HeapPanel: React.FC = () => {
                 key={entity.id}
                 id={`heap-entity-${entity.id}`}
                 style={{
-                  backgroundColor: '#0d131f',
-                  border: `1px solid ${isSelected ? '#f59e0b' : isEventTarget ? '#38bdf8' : 'var(--border-subtle)'}`,
-                  borderRadius: '6px',
-                  overflow: 'hidden',
-                  transition: 'border-color 0.15s ease'
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: `1px solid ${
+                    isSelected
+                      ? 'rgba(229, 169, 59, 0.55)'
+                      : isEventTarget
+                      ? 'rgba(56, 189, 248, 0.45)'
+                      : 'var(--border-subtle)'
+                  }`,
+                  borderRadius: '8px',
+                  overflow: 'hidden'
                 }}
               >
                 {/* Header */}
-                <div
+                <button
+                  type="button"
                   onClick={() => toggleEntity(entity.id)}
                   style={{
-                    padding: '6px 10px',
+                    width: '100%',
+                    padding: '8px 10px',
                     backgroundColor: isSelected
-                      ? 'rgba(245, 158, 11, 0.12)'
+                      ? 'rgba(229, 169, 59, 0.08)'
                       : isEventTarget
-                      ? 'rgba(14, 165, 233, 0.08)'
-                      : '#111726',
+                      ? 'rgba(56, 189, 248, 0.08)'
+                      : 'var(--bg-panel-header)',
+                    border: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     cursor: 'pointer',
-                    userSelect: 'none'
+                    textAlign: 'left'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {isCollapsed ? <ChevronRight size={13} color="#94a3b8" /> : <ChevronDown size={13} color="#94a3b8" />}
-                    <Box size={13} color={entity.type === 'array' ? '#38bdf8' : '#f59e0b'} />
+                    {isCollapsed ? (
+                      <ChevronRight size={14} strokeWidth={1.5} color="var(--text-muted)" />
+                    ) : (
+                      <ChevronDown size={14} strokeWidth={1.5} color="var(--text-muted)" />
+                    )}
+                    <Box
+                      size={13}
+                      strokeWidth={1.5}
+                      color={entity.type === 'array' ? 'var(--accent-cyan)' : 'var(--accent-amber)'}
+                    />
                     <span
                       style={{
                         fontSize: '12px',
-                        fontWeight: 600,
+                        fontWeight: 500,
                         fontFamily: 'var(--font-mono)',
-                        color: isSelected ? '#fbbf24' : '#f8fafc'
+                        color: isSelected ? '#f3c669' : 'var(--text-primary)'
                       }}
                     >
                       @{entity.id}
                     </span>
-                    <span
-                      className={`badge badge-${entity.type === 'array' ? 'cyan' : 'amber'}`}
-                      style={{ fontSize: '9px', textTransform: 'uppercase' }}
-                    >
-                      {entity.type}
+                    <span className={`badge badge-${entity.type === 'array' ? 'cyan' : 'amber'}`}>
+                      {entity.type === 'array' ? 'Array' : 'Object'}
                     </span>
                   </div>
 
-                  {/* Shared Reference / Pointer Alias Pill */}
                   {aliases.length > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Link2 size={11} color="#c084fc" />
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          color: '#c084fc',
-                          fontFamily: 'var(--font-mono)',
-                          backgroundColor: 'rgba(168, 85, 247, 0.12)',
-                          padding: '1px 5px',
-                          borderRadius: '3px'
-                        }}
-                      >
-                        {aliases.join(', ')}
-                      </span>
+                      <Link2 size={12} strokeWidth={1.5} color="var(--accent-purple)" />
+                      <span className="badge badge-purple">{aliases.join(', ')}</span>
                     </div>
                   )}
-                </div>
+                </button>
 
                 {/* Entity Contents */}
                 {!isCollapsed && (
-                  <div style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    {entity.type === 'array' ? (
-                      renderArrayElements(entity, currentEvent, setSelectedHeapId)
-                    ) : (
-                      renderObjectProperties(entity, currentEvent, setSelectedHeapId)
-                    )}
+                  <div style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    {entity.type === 'array'
+                      ? renderArrayElements(entity, currentEvent, setSelectedHeapId)
+                      : renderObjectProperties(entity, currentEvent, setSelectedHeapId, aliases.includes('console'))}
                   </div>
                 )}
               </div>
@@ -171,11 +174,16 @@ export const HeapPanel: React.FC = () => {
 function renderObjectProperties(
   entity: HeapEntitySnapshot,
   currentEvent: any,
-  setSelectedHeapId: (id: string | null) => void
+  setSelectedHeapId: (id: string | null) => void,
+  isConsoleObject: boolean
 ): React.ReactNode {
   const propEntries = Object.entries(entity.properties);
   if (propEntries.length === 0) {
-    return <span style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic', padding: '4px' }}>Empty object {}</span>;
+    return (
+      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>
+        {isConsoleObject ? 'Built-in runtime console host object' : 'Empty object {}'}
+      </span>
+    );
   }
 
   return propEntries.map(([key, value]) => {
@@ -189,13 +197,13 @@ function renderObjectProperties(
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '3px 6px',
-          backgroundColor: '#131a29',
-          borderRadius: '4px',
-          border: '1px solid rgba(255, 255, 255, 0.03)'
+          padding: '4px 8px',
+          backgroundColor: 'var(--bg-panel)',
+          borderRadius: '6px',
+          border: '1px solid var(--border-subtle)'
         }}
       >
-        <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
           {key}:
         </span>
         <div>{renderHeapValue(value, setSelectedHeapId)}</div>
@@ -219,16 +227,17 @@ function renderArrayElements(
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '3px 6px',
-          backgroundColor: '#131a29',
-          borderRadius: '4px',
-          fontSize: '11px',
+          padding: '4px 8px',
+          backgroundColor: 'var(--bg-panel)',
+          borderRadius: '6px',
+          border: '1px solid var(--border-subtle)',
+          fontSize: '11.5px',
           fontFamily: 'var(--font-mono)',
-          color: '#64748b'
+          color: 'var(--text-muted)'
         }}
       >
-        <span>length:</span>
-        <span style={{ color: '#fbbf24', fontWeight: 600 }}>{length}</span>
+        <span>length</span>
+        <span className="tabular-nums" style={{ color: 'var(--accent-amber)', fontWeight: 500 }}>{length}</span>
       </div>
 
       {elements.map((elem, idx) => {
@@ -242,16 +251,15 @@ function renderArrayElements(
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '3px 6px',
-              backgroundColor: '#131a29',
-              borderRadius: '4px',
-              border: '1px solid rgba(255, 255, 255, 0.03)'
+              padding: '4px 8px',
+              backgroundColor: 'var(--bg-panel)',
+              borderRadius: '6px',
+              border: '1px solid var(--border-subtle)'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Hash size={10} color="#64748b" />
-              <span style={{ fontSize: '11px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>[{idx}]:</span>
-            </div>
+            <span className="tabular-nums" style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+              [{idx}]
+            </span>
             <div>{renderHeapValue(elem, setSelectedHeapId)}</div>
           </div>
         );
@@ -262,50 +270,39 @@ function renderArrayElements(
 
 function renderHeapValue(value: any, setSelectedHeapId: (id: string | null) => void): React.ReactNode {
   if (value === undefined) {
-    return <span style={{ color: '#64748b', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>undefined</span>;
+    return <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>undefined</span>;
   }
   if (value === null) {
-    return <span style={{ color: '#64748b', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>null</span>;
+    return <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>null</span>;
   }
   if (typeof value === 'number') {
-    return <span style={{ color: '#fbbf24', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{value}</span>;
+    return <span style={{ color: 'var(--accent-amber)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>{value}</span>;
   }
   if (typeof value === 'string') {
-    return <span style={{ color: '#34d399', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>&quot;{value}&quot;</span>;
+    return <span style={{ color: 'var(--accent-emerald)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>&quot;{value}&quot;</span>;
   }
   if (typeof value === 'boolean') {
-    return <span style={{ color: '#38bdf8', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{String(value)}</span>;
+    return <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>{String(value)}</span>;
   }
 
-  // Pointer reference
   if (value && typeof value === 'object' && value.__ref) {
     return (
       <button
+        type="button"
         onClick={() => setSelectedHeapId(value.__ref)}
-        title={`Inspect Heap Entity [${value.__ref}]`}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '3px',
-          backgroundColor: 'rgba(168, 85, 247, 0.15)',
-          color: '#c084fc',
-          border: '1px solid rgba(168, 85, 247, 0.35)',
-          padding: '1px 5px',
-          borderRadius: '3px',
-          fontSize: '11px',
-          fontFamily: 'var(--font-mono)',
-          cursor: 'pointer'
-        }}
+        title={`Inspect heap entity @${value.__ref}`}
+        className="badge badge-purple cf-btn"
+        style={{ cursor: 'pointer' }}
       >
-        <Box size={10} />
+        <Box size={11} strokeWidth={1.5} />
         <span>@{value.__ref}</span>
       </button>
     );
   }
 
   return (
-    <span style={{ color: '#cbd5e1', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-      {JSON.stringify(value)}
+    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>
+      {formatRuntimeValue(value)}
     </span>
   );
 }

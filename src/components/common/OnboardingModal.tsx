@@ -1,21 +1,20 @@
 /**
- * CodeFlow — Guided Onboarding Walkthrough Modal (M9)
- * 
+ * CodeFlow — Guided Onboarding Walkthrough Modal
+ *
  * First-use guided introduction introducing deterministic execution,
- * visual playback, memory inspection, Execution Studio, Academy, and AI Tutor.
+ * visual playback, memory inspection, Execution Studio, and local AI Tutor.
  * Keyboard accessible and skippable.
  */
 
 import React, { useEffect } from 'react';
 import { useOnboardingStore } from '../../store/onboardingStore.js';
-import { useWorkspaceStore } from '../../store/workspaceStore.js';
 import {
   Code2,
   Play,
   RotateCcw,
   Activity,
   Layers,
-  Bot,
+  MessageSquareCode,
   ArrowRight,
   ArrowLeft,
   X,
@@ -27,78 +26,75 @@ interface StepContent {
   subtitle: string;
   description: string;
   icon: React.ReactNode;
-  color: string;
+  accent: string;
   tip?: string;
 }
 
 const STEPS: StepContent[] = [
   {
-    title: 'Write or Load Code',
-    subtitle: 'Monaco Editor & Built-in Examples',
+    title: 'Write or load code',
+    subtitle: 'Monaco editor & built-in examples',
     description:
-      'Write your own JavaScript code in the Monaco editor or select one of the curated programs from the Examples dropdown (covering closures, recursion, heap mutation, and scoping).',
-    icon: <Code2 size={28} color="#38bdf8" />,
-    color: '#38bdf8',
-    tip: 'Supported syntax includes modern ES2020 variables, functions, closures, loops, conditionals, arrays, and objects.'
+      'Write JavaScript in the editor or pick one of the curated examples (closures, recursion, loops, and heap aliasing).',
+    icon: <Code2 size={24} strokeWidth={1.5} color="#38bdf8" />,
+    accent: '#38bdf8',
+    tip: 'Supports ES2020 variables, functions, closures, loops, conditionals, arrays, and objects.'
   },
   {
-    title: 'Execute Deterministically',
-    subtitle: 'Isolated Web Worker Sandbox',
+    title: 'Execute deterministically',
+    subtitle: 'Isolated Web Worker sandbox',
     description:
-      'Click "Execute" (or press Ctrl+Enter) to run code through CodeFlow\'s sandboxed AST interpreter. Interpretation happens safely in a background worker with zero eval() or simulation drift.',
-    icon: <Play size={28} color="#0ea5e9" />,
-    color: '#0ea5e9',
-    tip: 'Strict resource guards protect against infinite loops (10k instructions) and stack overflows (50 frames).'
+      'Click Execute (or press Ctrl+Enter) to interpret your program inside CodeFlow’s sandboxed AST worker without eval().',
+    icon: <Play size={24} strokeWidth={1.5} color="#38bdf8" />,
+    accent: '#38bdf8',
+    tip: 'Resource guards protect against infinite loops (10k steps) and deep recursion (50 frames).'
   },
   {
-    title: 'Step Through Execution',
-    subtitle: 'Bidirectional Playback Toolbar',
+    title: 'Step backward and forward',
+    subtitle: 'Bidirectional playback bar',
     description:
-      'Step forward (F10 / Right Arrow), step backward (Shift+F10 / Left Arrow), or auto-play through each discrete instruction. Jump directly to any historical step along the chronological timeline.',
-    icon: <RotateCcw size={28} color="#06b6d4" />,
-    color: '#06b6d4',
-    tip: 'CodeFlow records immutable snapshots at every step, allowing instantaneous backward time-travel.'
+      'Step forward (Right Arrow), step backward (Left Arrow), auto-play, or scrub along the timeline.',
+    icon: <RotateCcw size={24} strokeWidth={1.5} color="#4cc38a" />,
+    accent: '#4cc38a',
+    tip: 'Immutable runtime snapshots are recorded at every step for instant reverse stepping.'
   },
   {
-    title: 'Watch Visualisations Update',
+    title: 'Watch visualisations update',
     subtitle: 'Live Execution Studio',
     description:
-      'Execution Studio transforms abstract code into visual mechanics: see execution flow graphs, if/else branch decisions, loop iterations, recursion trees, and object mutation graphs animate in real time.',
-    icon: <Activity size={28} color="#10b981" />,
-    color: '#10b981',
-    tip: 'Auto-Lens automatically selects the most insightful visualisation (Loops, Functions, Memory) as you step.'
+      'Observe statement maps, if/else branch evaluations, loop cycles, recursion call trees, and heap allocations update per step.',
+    icon: <Activity size={24} strokeWidth={1.5} color="#4cc38a" />,
+    accent: '#4cc38a',
+    tip: 'Auto-lens selects the relevant visualiser automatically as you step through statements.'
   },
   {
-    title: 'Inspect Scopes & Heap Memory',
-    subtitle: 'Deep Runtime Inspection',
+    title: 'Inspect scopes & heap memory',
+    subtitle: 'Runtime state inspector',
     description:
-      'Inspect lexical environment scopes, identifier resolution, active call stack frames, and simulated heap memory allocations. Visualize pointer references and object aliasing with complete clarity.',
-    icon: <Layers size={28} color="#a855f7" />,
-    color: '#a855f7',
-    tip: 'Click any heap entity to highlight which variable pointers across all active scopes reference it.'
+      'Switch to Inspect view to examine lexical scope chains, Temporal Dead Zone states, stack frames, and heap pointers.',
+    icon: <Layers size={24} strokeWidth={1.5} color="#a78bfa" />,
+    accent: '#a78bfa',
+    tip: 'Select any heap object to highlight every variable pointing to the same allocation.'
   },
   {
-    title: 'Optional AI Tutor',
-    subtitle: 'Execution-Aware Explanation Engine',
+    title: 'Offline-first AI Tutor',
+    subtitle: 'Grounded in recorded telemetry',
     description:
-      'When you want deeper insight into why a branch was taken or why a value changed, open the secondary AI Tutor drawer. Explanations are strictly grounded in your program\'s recorded runtime telemetry.',
-    icon: <Bot size={28} color="#fbbf24" />,
-    color: '#fbbf24',
-    tip: 'The AI Tutor is optional and non-intrusive—local visual execution and memory inspection remain 100% operational offline.'
+      'Open the optional AI Tutor drawer for instant local step, variable, branch, and error explanations grounded in real snapshots.',
+    icon: <MessageSquareCode size={24} strokeWidth={1.5} color="#e5a93b" />,
+    accent: '#e5a93b',
+    tip: 'All visual execution, inspection, and quick explanations run locally without an API key.'
   }
 ];
 
 export const OnboardingModal: React.FC = () => {
   const isOpen = useOnboardingStore((s) => s.isOnboardingOpen);
   const currentStep = useOnboardingStore((s) => s.currentStep);
-  const totalSteps = useOnboardingStore((s) => s.totalSteps);
   const nextStep = useOnboardingStore((s) => s.nextStep);
   const prevStep = useOnboardingStore((s) => s.prevStep);
   const skipOnboarding = useOnboardingStore((s) => s.skipOnboarding);
   const completeOnboarding = useOnboardingStore((s) => s.completeOnboarding);
-  const setWorkspaceView = useWorkspaceStore((s) => s.setWorkspaceView);
 
-  // Keyboard navigation
   useEffect(() => {
     if (!isOpen) return;
 
@@ -121,10 +117,6 @@ export const OnboardingModal: React.FC = () => {
   const step = STEPS[currentStep] || STEPS[0];
   const isLast = currentStep === STEPS.length - 1;
 
-  const handleFinish = () => {
-    completeOnboarding();
-  };
-
   return (
     <div
       className="modal-overlay"
@@ -135,73 +127,61 @@ export const OnboardingModal: React.FC = () => {
       aria-modal="true"
       aria-label="Welcome walkthrough"
     >
-      <div
-        className="modal-content"
-        style={{
-          border: `1px solid ${step.color}40`,
-          boxShadow: `0 16px 40px rgba(0, 0, 0, 0.7), 0 0 24px ${step.color}15`
-        }}
-      >
-        {/* Header Bar */}
+      <div className="modal-content" style={{ maxWidth: '580px' }}>
+        {/* Header */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '16px 20px',
-            borderBottom: '1px solid #1e293b',
-            backgroundColor: '#0c111c'
+            padding: '14px 20px',
+            borderBottom: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-panel-header)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: step.color,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em'
-              }}
-            >
-              Tour • Step {currentStep + 1} of {STEPS.length}
-            </span>
-          </div>
+          <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>
+            Walkthrough · Step {currentStep + 1} of {STEPS.length}
+          </span>
 
           <button
+            type="button"
             onClick={skipOnboarding}
+            title="Close (Esc)"
+            aria-label="Close walkthrough"
+            className="cf-btn"
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#64748b',
+              color: 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              padding: '4px'
+              padding: '4px',
+              borderRadius: '6px'
             }}
-            title="Skip Walkthrough (Esc)"
-            aria-label="Close walkthrough"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Step Body */}
+        {/* Body */}
         <div
           style={{
-            padding: '28px 24px',
+            padding: '24px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px'
+            gap: '16px',
+            backgroundColor: 'var(--bg-panel)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div
               style={{
-                width: '56px',
-                height: '56px',
+                width: '48px',
+                height: '48px',
                 borderRadius: '12px',
-                backgroundColor: `${step.color}15`,
-                border: `1px solid ${step.color}35`,
+                backgroundColor: 'var(--bg-surface-active)',
+                border: '1px solid var(--border-muted)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -212,59 +192,58 @@ export const OnboardingModal: React.FC = () => {
             </div>
 
             <div>
-              <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 500, color: 'var(--text-primary)', margin: 0 }}>
                 {step.title}
               </h2>
-              <div style={{ fontSize: '12px', color: step.color, fontWeight: 500, marginTop: '2px' }}>
+              <div style={{ fontSize: '12.5px', color: step.accent, fontWeight: 400, marginTop: '2px' }}>
                 {step.subtitle}
               </div>
             </div>
           </div>
 
-          <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.65 }}>
+          <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             {step.description}
           </p>
 
           {step.tip && (
             <div
               style={{
-                backgroundColor: '#111827',
-                border: '1px solid #1f2937',
-                borderRadius: '6px',
-                padding: '10px 14px',
+                backgroundColor: 'var(--bg-canvas)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '8px',
+                padding: '10px 12px',
                 fontSize: '12px',
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 lineHeight: 1.5
               }}
             >
-              <strong style={{ color: '#e2e8f0' }}>Pro-tip: </strong>
               {step.tip}
             </div>
           )}
         </div>
 
-        {/* Stepper Dots & Navigation Buttons */}
+        {/* Footer */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '16px 20px',
-            borderTop: '1px solid #1e293b',
-            backgroundColor: '#0c111c'
+            padding: '14px 20px',
+            borderTop: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-panel-header)'
           }}
         >
           {/* Stepper Dots */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {STEPS.map((s, idx) => (
+            {STEPS.map((_s, idx) => (
               <div
                 key={idx}
                 style={{
                   width: idx === currentStep ? '20px' : '6px',
                   height: '6px',
                   borderRadius: '3px',
-                  backgroundColor: idx === currentStep ? step.color : '#334155',
-                  transition: 'all 0.2s ease'
+                  backgroundColor: idx === currentStep ? 'var(--accent-cyan)' : 'var(--border-strong)',
+                  transition: 'width 180ms var(--ease-out), background-color 180ms var(--ease-out)'
                 }}
               />
             ))}
@@ -274,65 +253,74 @@ export const OnboardingModal: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {currentStep > 0 && (
               <button
+                type="button"
                 onClick={prevStep}
+                className="cf-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: '#1e293b',
-                  color: '#cbd5e1',
-                  border: '1px solid #334155',
-                  borderRadius: '6px',
-                  padding: '7px 14px',
+                  height: '32px',
+                  backgroundColor: 'var(--bg-surface-active)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '8px',
+                  padding: '0 12px',
                   fontSize: '12px',
                   fontWeight: 500,
                   cursor: 'pointer'
                 }}
               >
-                <ArrowLeft size={13} />
+                <ArrowLeft size={13} strokeWidth={1.5} />
                 <span>Back</span>
               </button>
             )}
 
             {!isLast ? (
               <button
+                type="button"
                 onClick={nextStep}
+                className="cf-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: '#0284c7',
-                  color: '#ffffff',
+                  height: '32px',
+                  backgroundColor: 'var(--text-primary)',
+                  color: 'var(--bg-canvas)',
                   border: 'none',
-                  borderRadius: '6px',
-                  padding: '7px 16px',
+                  borderRadius: '8px',
+                  padding: '0 14px',
                   fontSize: '12px',
-                  fontWeight: 600,
+                  fontWeight: 500,
                   cursor: 'pointer'
                 }}
               >
                 <span>Next</span>
-                <ArrowRight size={13} />
+                <ArrowRight size={13} strokeWidth={1.5} />
               </button>
             ) : (
               <button
-                onClick={handleFinish}
+                type="button"
+                onClick={completeOnboarding}
+                className="cf-btn"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: '#10b981',
-                  color: '#ffffff',
+                  height: '32px',
+                  backgroundColor: 'var(--text-primary)',
+                  color: 'var(--bg-canvas)',
                   border: 'none',
-                  borderRadius: '6px',
-                  padding: '7px 18px',
+                  borderRadius: '8px',
+                  padding: '0 16px',
                   fontSize: '12px',
-                  fontWeight: 600,
+                  fontWeight: 500,
                   cursor: 'pointer'
                 }}
               >
-                <Check size={14} />
-                <span>Start Exploring</span>
+                <Check size={14} strokeWidth={1.75} />
+                <span>Start exploring</span>
               </button>
             )}
           </div>

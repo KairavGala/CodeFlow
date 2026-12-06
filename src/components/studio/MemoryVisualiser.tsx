@@ -1,13 +1,14 @@
 /**
- * CodeFlow — Memory & Reference Visualiser (M7)
- * 
- * Visualizes simulated heap allocations, pointer references, shared aliases,
- * and property/element mutations with clear visual connections.
+ * CodeFlow — Memory & Reference Visualiser
+ *
+ * Visualises simulated heap allocations, pointer references, shared aliases,
+ * built-in global bindings (such as console), and property/element mutations.
  */
 
 import React from 'react';
 import { VisualHeapEntity, VisualReferenceConnection, VisualVariable } from '../../visualisation/types.js';
-import { Database, Share2, ArrowRight, Sparkles, Box } from 'lucide-react';
+import { formatRuntimeValue } from '../../utils/formatTelemetry.js';
+import { Database, Share2, ArrowRight, GitCommitHorizontal, Box } from 'lucide-react';
 
 interface MemoryVisualiserProps {
   heapEntities: Record<string, VisualHeapEntity>;
@@ -15,6 +16,8 @@ interface MemoryVisualiserProps {
   variables: VisualVariable[];
   selectedHeapId: string | null;
   onSelectHeapId: (id: string | null) => void;
+  /** Optional map of heap IDs owned by built-in globals omitted from user variables (e.g., console -> heap-1) */
+  builtinOwners?: Record<string, string[]>;
 }
 
 export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
@@ -22,7 +25,8 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
   references,
   variables,
   selectedHeapId,
-  onSelectHeapId
+  onSelectHeapId,
+  builtinOwners = {}
 }) => {
   const heapList = Object.values(heapEntities);
   const sharedRefs = references.filter((r) => r.isShared);
@@ -36,16 +40,16 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           height: '100%',
-          color: '#64748b',
+          color: 'var(--text-muted)',
           fontSize: '12px',
           gap: '8px',
           padding: '24px'
         }}
       >
-        <Database size={28} color="#334155" />
-        <div>Memory Heap is Empty.</div>
-        <div style={{ fontSize: '11px', color: '#475569' }}>
-          Declare objects or arrays to inspect memory allocations and pointer references.
+        <Database size={24} strokeWidth={1.5} color="var(--text-muted)" />
+        <div style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Memory heap empty</div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+          Allocate objects or arrays to inspect heap addresses and pointer aliasing
         </div>
       </div>
     );
@@ -57,247 +61,236 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        gap: '12px',
-        padding: '12px',
+        gap: '16px',
+        padding: '16px',
         overflowY: 'auto'
       }}
     >
-      {/* 1. Header with Shared Reference Alert */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {/* 1. Header with Shared Reference Indicator */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div
             style={{
-              width: '24px',
-              height: '24px',
+              width: '28px',
+              height: '28px',
               borderRadius: '6px',
-              backgroundColor: '#2e1c0c',
-              border: '1px solid #d97706',
+              backgroundColor: 'var(--bg-surface-active)',
+              border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}
           >
-            <Database size={13} color="#fbbf24" />
+            <Database size={15} strokeWidth={1.5} color="var(--accent-amber)" />
           </div>
           <div>
-            <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#f1f5f9' }}>
-              Heap Memory & References
+            <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
+              Heap memory & references
             </div>
-            <div style={{ fontSize: '10.5px', color: '#64748b' }}>
-              {heapList.length} Heap Entity(s) · {variables.length} Variables Active
+            <div className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {heapList.length} heap {heapList.length === 1 ? 'entity' : 'entities'} · {variables.length} user {variables.length === 1 ? 'variable' : 'variables'}
             </div>
           </div>
         </div>
 
         {sharedRefs.length > 0 && (
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: '999px',
-              backgroundColor: '#451a03',
-              color: '#fde68a',
-              border: '1px solid #b45309',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
-            <Share2 size={10} />
-            <span>SHARED ALIASING</span>
+          <span className="badge badge-amber" style={{ gap: '6px' }}>
+            <Share2 size={11} strokeWidth={1.5} />
+            <span>Shared aliasing</span>
           </span>
         )}
       </div>
 
-      {/* 2. Pointer Reference Connections (Variables -> Heap) */}
+      {/* 2. Pointer Reference Connections */}
       <div
         style={{
-          backgroundColor: '#070b14',
-          border: '1px solid #1e293b',
-          borderRadius: '8px',
-          padding: '10px 12px',
+          backgroundColor: 'var(--bg-canvas)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: '10px',
+          padding: '12px',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px'
         }}
       >
-        <div style={{ fontSize: '10.5px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Active Reference Pointers (Variable ➔ Heap Entity)
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          Active reference pointers
         </div>
 
         {references.length === 0 ? (
-          <div style={{ fontSize: '11px', color: '#64748b' }}>
-            Variables are currently holding primitive values (stored directly in environment frames).
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            User variables currently hold primitive values stored directly in environment frames
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {references.map((ref) => (
-              <div
-                key={ref.id}
-                onClick={() => onSelectHeapId(ref.toHeapId)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '6px 10px',
-                  backgroundColor: selectedHeapId === ref.toHeapId ? '#291d0e' : '#0c1322',
-                  border: `1px solid ${selectedHeapId === ref.toHeapId ? '#f59e0b' : '#1e293b'}`,
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: '12px', color: '#38bdf8', fontWeight: 600 }}>
-                    {ref.fromVariable}
-                  </span>
-                  <div style={{ display: 'flex', alignItems: 'center', color: '#64748b' }}>
-                    <span style={{ fontSize: '11px' }}>─────</span>
-                    <ArrowRight size={12} color="#fbbf24" />
+            {references.map((ref) => {
+              const isSelected = selectedHeapId === ref.toHeapId;
+              return (
+                <button
+                  type="button"
+                  key={ref.id}
+                  onClick={() => onSelectHeapId(ref.toHeapId)}
+                  className="cf-btn"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '6px 10px',
+                    backgroundColor: isSelected ? 'rgba(229, 169, 59, 0.1)' : 'var(--bg-panel)',
+                    border: `1px solid ${isSelected ? 'rgba(229, 169, 59, 0.5)' : 'var(--border-subtle)'}`,
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--accent-cyan)', fontWeight: 500 }}>
+                      {ref.fromVariable}
+                    </span>
+                    <ArrowRight size={13} strokeWidth={1.5} color="var(--accent-amber)" />
+                    <span className="badge badge-amber">
+                      @{ref.toHeapId}
+                    </span>
                   </div>
-                  <span
-                    style={{
-                      fontFamily: 'monospace',
-                      fontSize: '11.5px',
-                      color: '#fbbf24',
-                      fontWeight: 600,
-                      backgroundColor: '#271b0b',
-                      padding: '1px 6px',
-                      borderRadius: '4px',
-                      border: '1px solid #78350f'
-                    }}
-                  >
-                    @{ref.toHeapId}
-                  </span>
-                </div>
 
-                {ref.isShared && (
-                  <span
-                    style={{
-                      fontSize: '9.5px',
-                      backgroundColor: '#78350f',
-                      color: '#fef3c7',
-                      padding: '1px 5px',
-                      borderRadius: '3px',
-                      fontWeight: 600
-                    }}
-                  >
-                    Shared Pointer
-                  </span>
-                )}
-              </div>
-            ))}
+                  {ref.isShared && (
+                    <span style={{ fontSize: '11px', color: '#f3c669', fontWeight: 500 }}>
+                      Shared pointer
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* 3. Heap Entity Memory Blocks */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '10.5px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Allocated Heap Entities ({heapList.length})
+        <div className="tabular-nums" style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          Allocated heap entities ({heapList.length})
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
           {heapList.map((entity) => {
             const isSelected = selectedHeapId === entity.id;
             const isArray = entity.type === 'array';
+            const builtinList = builtinOwners[entity.id] || [];
+            const isBuiltinConsole = builtinList.includes('console');
+            const propEntries = entity.properties ? Object.entries(entity.properties) : [];
 
             return (
               <div
                 key={entity.id}
                 onClick={() => onSelectHeapId(isSelected ? null : entity.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectHeapId(isSelected ? null : entity.id);
+                  }
+                }}
+                className="cf-btn"
                 style={{
-                  backgroundColor: isSelected ? '#1f160b' : '#090e1a',
-                  border: `1px solid ${isSelected ? '#f59e0b' : entity.isMutatedAtCurrentStep ? '#10b981' : '#1e293b'}`,
-                  borderRadius: '8px',
-                  padding: '10px 12px',
+                  backgroundColor: isSelected ? 'rgba(229, 169, 59, 0.08)' : 'var(--bg-canvas)',
+                  border: `1px solid ${
+                    isSelected
+                      ? 'rgba(229, 169, 59, 0.55)'
+                      : entity.isMutatedAtCurrentStep
+                      ? 'rgba(76, 195, 138, 0.5)'
+                      : 'var(--border-subtle)'
+                  }`,
+                  borderRadius: '10px',
+                  padding: '12px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
+                  cursor: 'pointer'
                 }}
               >
-                {/* Header: ID + Type + Referencing Vars */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                {/* Header: ID + Type + Mutation Tag */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Box size={13} color="#f59e0b" />
-                    <span style={{ fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, color: '#fef08a' }}>
+                    <Box size={14} strokeWidth={1.5} color="var(--accent-amber)" />
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500, color: '#f3c669' }}>
                       @{entity.id}
                     </span>
-                    <span style={{ fontSize: '10px', color: '#64748b' }}>
-                      [{entity.type}]
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      {entity.type}
                     </span>
                   </div>
 
-                  {entity.isMutatedAtCurrentStep && (
-                    <span
-                      style={{
-                        fontSize: '9px',
-                        backgroundColor: '#064e3b',
-                        color: '#34d399',
-                        padding: '1px 5px',
-                        borderRadius: '3px',
-                        fontWeight: 700,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '3px'
-                      }}
-                    >
-                      <Sparkles size={8} /> MUTATED
+                  {entity.isMutatedAtCurrentStep ? (
+                    <span className="badge badge-emerald">
+                      <GitCommitHorizontal size={11} strokeWidth={1.5} />
+                      <span>Mutated</span>
                     </span>
-                  )}
+                  ) : builtinList.length > 0 && entity.referencingVariables.length === 0 ? (
+                    <span className="badge badge-neutral" data-testid={`heap-builtin-${entity.id}`}>
+                      Built-in: {builtinList.join(', ')}
+                    </span>
+                  ) : null}
                 </div>
 
-                {/* Aliased Referencing Variables */}
-                {entity.referencingVariables.length > 0 && (
-                  <div style={{ fontSize: '10.5px', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                {/* Aliased Referencing Variables or Built-in Ownership */}
+                {entity.referencingVariables.length > 0 ? (
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span>Referenced by:</span>
-                    <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontWeight: 600 }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-cyan)', fontWeight: 500 }}>
                       {entity.referencingVariables.join(', ')}
                     </span>
                   </div>
-                )}
+                ) : builtinList.length > 0 ? (
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    Global binding: <span className="font-mono" style={{ color: 'var(--text-secondary)' }}>{builtinList.join(', ')}</span>
+                  </div>
+                ) : null}
 
                 {/* Properties / Array Elements */}
                 <div
                   style={{
-                    backgroundColor: '#050811',
-                    borderRadius: '5px',
-                    padding: '6px 8px',
-                    border: '1px solid #161f30',
+                    backgroundColor: 'var(--bg-panel)',
+                    borderRadius: '6px',
+                    padding: '8px',
+                    border: '1px solid var(--border-subtle)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px',
-                    fontSize: '11px',
-                    fontFamily: 'monospace'
+                    fontSize: '11.5px',
+                    fontFamily: 'var(--font-mono)'
                   }}
                 >
                   {isArray && entity.elements ? (
-                    entity.elements.map((elem, idx) => {
-                      const isMutatedIdx = entity.isMutatedAtCurrentStep && String(entity.mutatedKey) === String(idx);
-                      return (
-                        <div
-                          key={`elem-${idx}`}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            backgroundColor: isMutatedIdx ? '#064e3b' : 'transparent',
-                            padding: isMutatedIdx ? '1px 4px' : '0',
-                            borderRadius: '3px'
-                          }}
-                        >
-                          <span style={{ color: '#64748b' }}>[{idx}]:</span>
-                          <span style={{ color: isMutatedIdx ? '#34d399' : '#f1f5f9', fontWeight: isMutatedIdx ? 700 : 400 }}>
-                            {JSON.stringify(elem)}
-                          </span>
-                        </div>
-                      );
-                    })
-                  ) : entity.properties ? (
-                    Object.entries(entity.properties).map(([propKey, propVal]) => {
+                    entity.elements.length === 0 ? (
+                      <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-ui)', fontSize: '11.5px' }}>
+                        Empty array []
+                      </span>
+                    ) : (
+                      entity.elements.map((elem, idx) => {
+                        const isMutatedIdx = entity.isMutatedAtCurrentStep && String(entity.mutatedKey) === String(idx);
+                        return (
+                          <div
+                            key={`elem-${idx}`}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              backgroundColor: isMutatedIdx ? 'rgba(76, 195, 138, 0.14)' : 'transparent',
+                              padding: isMutatedIdx ? '2px 4px' : '0',
+                              borderRadius: '4px'
+                            }}
+                          >
+                            <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>[{idx}]</span>
+                            <span style={{ color: isMutatedIdx ? '#6ee7b7' : 'var(--text-primary)', fontWeight: isMutatedIdx ? 500 : 400 }}>
+                              {formatRuntimeValue(elem)}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )
+                  ) : propEntries.length > 0 ? (
+                    propEntries.map(([propKey, propVal]) => {
                       const isMutatedProp = entity.isMutatedAtCurrentStep && entity.mutatedKey === propKey;
                       const refHeap = typeof propVal === 'object' && propVal?.__ref ? propVal.__ref : null;
 
@@ -308,20 +301,24 @@ export const MemoryVisualiser: React.FC<MemoryVisualiserProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            backgroundColor: isMutatedProp ? '#064e3b' : 'transparent',
-                            padding: isMutatedProp ? '1px 4px' : '0',
-                            borderRadius: '3px'
+                            backgroundColor: isMutatedProp ? 'rgba(76, 195, 138, 0.14)' : 'transparent',
+                            padding: isMutatedProp ? '2px 4px' : '0',
+                            borderRadius: '4px'
                           }}
                         >
-                          <span style={{ color: '#38bdf8' }}>{propKey}:</span>
-                          <span style={{ color: refHeap ? '#fbbf24' : isMutatedProp ? '#34d399' : '#f1f5f9' }}>
-                            {refHeap ? `@${refHeap}` : JSON.stringify(propVal)}
+                          <span style={{ color: 'var(--accent-cyan)' }}>{propKey}:</span>
+                          <span style={{ color: refHeap ? 'var(--accent-amber)' : isMutatedProp ? '#6ee7b7' : 'var(--text-primary)' }}>
+                            {refHeap ? `@${refHeap}` : formatRuntimeValue(propVal)}
                           </span>
                         </div>
                       );
                     })
                   ) : (
-                    <span style={{ color: '#64748b' }}>(empty)</span>
+                    <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-ui)', fontSize: '11.5px' }}>
+                      {isBuiltinConsole
+                        ? 'Built-in runtime console host object'
+                        : 'Empty object {}'}
+                    </span>
                   )}
                 </div>
               </div>

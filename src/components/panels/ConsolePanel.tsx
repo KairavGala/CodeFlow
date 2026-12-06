@@ -1,6 +1,6 @@
 /**
  * CodeFlow — Execution Console Output Panel
- * 
+ *
  * Displays stdout captured strictly up to the current execution snapshot step.
  * Automatically synchronizes with forward and backward timeline stepping.
  */
@@ -17,14 +17,12 @@ export const ConsolePanel: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Terminal size={14} color="#34d399" />
-          <span>Console Output</span>
+          <Terminal size={14} strokeWidth={1.5} color="var(--accent-emerald)" />
+          <span style={{ color: 'var(--text-primary)' }}>Console output</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '10px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
-            {logs.length} {logs.length === 1 ? 'log' : 'logs'}
-          </span>
-        </div>
+        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          {logs.length} {logs.length === 1 ? 'log' : 'logs'}
+        </span>
       </div>
 
       <div
@@ -34,7 +32,7 @@ export const ConsolePanel: React.FC = () => {
           padding: '8px 12px',
           fontFamily: 'var(--font-mono)',
           fontSize: '12px',
-          backgroundColor: '#090d14',
+          backgroundColor: 'var(--bg-canvas)',
           display: 'flex',
           flexDirection: 'column',
           gap: '4px'
@@ -43,16 +41,17 @@ export const ConsolePanel: React.FC = () => {
         {logs.length === 0 ? (
           <div
             style={{
-              padding: '16px 8px',
-              color: '#475569',
-              fontStyle: 'italic',
+              padding: '12px 4px',
+              color: 'var(--text-muted)',
+              fontFamily: 'var(--font-ui)',
+              fontSize: '12px',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '8px'
             }}
           >
-            <Ban size={13} />
-            <span>No console output recorded at this step.</span>
+            <Ban size={13} strokeWidth={1.5} />
+            <span>No console output recorded at this step</span>
           </div>
         ) : (
           logs.map((log, index) => (
@@ -62,21 +61,21 @@ export const ConsolePanel: React.FC = () => {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '8px',
-                padding: '2px 0',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.03)'
+                padding: '4px 0',
+                borderBottom: '1px solid var(--border-subtle)'
               }}
             >
               <span
                 style={{
-                  fontSize: '10px',
-                  color: '#475569',
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
                   userSelect: 'none',
-                  minWidth: '24px'
+                  minWidth: '16px'
                 }}
               >
                 &gt;
               </span>
-              <span style={{ color: '#f1f5f9', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <span style={{ color: 'var(--text-primary)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {log.raw}
               </span>
             </div>

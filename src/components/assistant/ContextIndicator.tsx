@@ -1,13 +1,14 @@
 /**
  * CodeFlow — AI Context Telemetry Indicator
- * 
- * Displays the current step, line number, and active execution event
- * that grounds the AI assistant's explanations.
+ *
+ * Displays the current step, line coordinate, and active execution event
+ * that grounds the tutor's explanations.
  */
 
 import React from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore.js';
-import { Activity, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { formatTelemetryText, formatStepCoord } from '../../utils/formatTelemetry.js';
+import { CheckCircle2 } from 'lucide-react';
 
 export const ContextIndicator: React.FC = () => {
   const currentStep = useWorkspaceStore((s) => s.currentStep);
@@ -17,79 +18,83 @@ export const ContextIndicator: React.FC = () => {
   const error = useWorkspaceStore((s) => s.error);
 
   const hasExecuted = totalSteps > 0;
+  const formattedDesc = formatTelemetryText(currentEvent?.description);
 
   return (
     <div
       style={{
-        padding: '6px 12px',
-        backgroundColor: '#0c111d',
+        height: '32px',
+        padding: '0 12px',
+        backgroundColor: 'var(--bg-subtle)',
         borderBottom: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        fontSize: '11px',
-        color: '#94a3b8'
+        gap: '8px',
+        fontSize: '11.5px',
+        color: 'var(--text-secondary)',
+        flexShrink: 0
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-        {/* Pulse Dot */}
-        <div
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+        <span
+          aria-hidden="true"
           style={{
             width: '6px',
             height: '6px',
             borderRadius: '50%',
-            backgroundColor: error ? '#f43f5e' : hasExecuted ? '#10b981' : '#64748b',
-            boxShadow: hasExecuted ? (error ? '0 0 6px #f43f5e' : '0 0 6px #10b981') : 'none'
+            flexShrink: 0,
+            backgroundColor: error
+              ? 'var(--accent-rose)'
+              : hasExecuted
+              ? 'var(--accent-emerald)'
+              : 'var(--text-muted)'
           }}
         />
 
-        {/* Step & Line Info */}
-        <span style={{ fontWeight: 600, color: '#e2e8f0' }}>
-          {hasExecuted ? `Step ${currentStep + 1}/${totalSteps}` : 'No execution'}
+        <span className="coord-chip" style={{ flexShrink: 0, padding: '1px 6px' }}>
+          {hasExecuted ? formatStepCoord(activeLine, currentStep, totalSteps) : 'No trace'}
         </span>
 
-        {activeLine && (
-          <span
-            style={{
-              padding: '1px 5px',
-              backgroundColor: '#1e293b',
-              borderRadius: '3px',
-              color: '#38bdf8',
-              fontFamily: 'monospace',
-              fontSize: '10px'
-            }}
-          >
-            Line {activeLine}
-          </span>
-        )}
-
-        {/* Current Event Description Snippet */}
-        {currentEvent && (
+        {formattedDesc && (
           <span
             style={{
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              color: '#64748b',
-              maxWidth: '220px'
+              color: 'var(--text-muted)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '11px',
+              minWidth: 0
             }}
-            title={currentEvent.description}
+            title={formattedDesc}
           >
-            {currentEvent.description}
+            {formattedDesc}
           </span>
         )}
 
-        {error && !currentEvent && (
-          <span style={{ color: '#f43f5e', fontWeight: 500 }}>
+        {error && !formattedDesc && (
+          <span
+            style={{
+              color: 'var(--accent-rose)',
+              fontWeight: 500,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}
+          >
             {error.name}: {error.message}
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-        <CheckCircle2 size={11} color="#10b981" />
-        <span style={{ fontSize: '10px', color: '#10b981', fontWeight: 500 }}>
-          Telemetry Synced
+      <div
+        title="Telemetry synchronized with execution step"
+        style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}
+      >
+        <CheckCircle2 size={12} strokeWidth={1.75} color="var(--accent-emerald)" />
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+          Synced
         </span>
       </div>
     </div>

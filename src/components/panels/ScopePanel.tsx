@@ -1,6 +1,6 @@
 /**
  * CodeFlow — Variables & Lexical Scopes Panel
- * 
+ *
  * Renders the active scope chain (block, function, closure, global) and all
  * variable bindings, Temporal Dead Zone (TDZ) states, and reference pointers.
  */
@@ -33,11 +33,11 @@ export const ScopePanel: React.FC = () => {
     <div className="panel-container" style={{ flex: 1, height: '100%' }}>
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={14} color="#38bdf8" />
-          <span>Variables & Scopes</span>
+          <Layers size={14} strokeWidth={1.5} color="var(--accent-cyan)" />
+          <span style={{ color: 'var(--text-primary)' }}>Variables & scopes</span>
         </div>
-        <span style={{ fontSize: '10px', color: '#64748b' }}>
-          {envList.length} {envList.length === 1 ? 'Scope' : 'Scopes'}
+        <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          {envList.length} {envList.length === 1 ? 'scope' : 'scopes'}
         </span>
       </div>
 
@@ -45,15 +45,19 @@ export const ScopePanel: React.FC = () => {
         {envList.length === 0 ? (
           <div
             style={{
-              padding: '24px 16px',
+              padding: '32px 16px',
               textAlign: 'center',
-              color: '#64748b',
-              fontSize: '12px'
+              color: 'var(--text-muted)',
+              fontSize: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px'
             }}
           >
-            <AlertCircle size={24} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
-            No active execution snapshot.<br />
-            Run your code to inspect lexical environments.
+            <AlertCircle size={20} strokeWidth={1.5} color="var(--text-muted)" />
+            <div style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>No active execution snapshot</div>
+            <div>Run code to inspect lexical scopes</div>
           </div>
         ) : (
           envList.map((env) => {
@@ -65,56 +69,60 @@ export const ScopePanel: React.FC = () => {
               <div
                 key={env.id}
                 style={{
-                  backgroundColor: '#0d131f',
-                  border: `1px solid ${isActive ? '#0284c7' : 'var(--border-subtle)'}`,
-                  borderRadius: '6px',
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: `1px solid ${isActive ? 'rgba(56, 189, 248, 0.45)' : 'var(--border-subtle)'}`,
+                  borderRadius: '8px',
                   overflow: 'hidden'
                 }}
               >
                 {/* Scope Header */}
-                <div
+                <button
+                  type="button"
                   onClick={() => toggleScope(env.id)}
                   style={{
-                    padding: '6px 10px',
-                    backgroundColor: isActive ? 'rgba(14, 165, 233, 0.1)' : '#111726',
+                    width: '100%',
+                    padding: '8px 10px',
+                    backgroundColor: isActive ? 'rgba(56, 189, 248, 0.08)' : 'var(--bg-panel-header)',
+                    border: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     cursor: 'pointer',
-                    userSelect: 'none'
+                    textAlign: 'left'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {isCollapsed ? <ChevronRight size={13} color="#94a3b8" /> : <ChevronDown size={13} color="#94a3b8" />}
+                    {isCollapsed ? (
+                      <ChevronRight size={14} strokeWidth={1.5} color="var(--text-muted)" />
+                    ) : (
+                      <ChevronDown size={14} strokeWidth={1.5} color="var(--text-muted)" />
+                    )}
                     <span
                       style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: isActive ? '#38bdf8' : '#e2e8f0',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        color: isActive ? 'var(--accent-cyan)' : 'var(--text-primary)',
                         fontFamily: 'var(--font-mono)'
                       }}
                     >
                       {env.name}
                     </span>
-                    <span
-                      className={`badge badge-${getScopeBadge(env.type)}`}
-                      style={{ fontSize: '9px', textTransform: 'uppercase' }}
-                    >
-                      {env.type}
+                    <span className={`badge badge-${getScopeBadge(env.type)}`}>
+                      {formatScopeType(env.type)}
                     </span>
                   </div>
 
-                  <span style={{ fontSize: '10px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                  <span className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                     {bindingsEntries.length} {bindingsEntries.length === 1 ? 'binding' : 'bindings'}
                   </span>
-                </div>
+                </button>
 
-                {/* Scope Bindings Table */}
+                {/* Scope Bindings */}
                 {!isCollapsed && (
                   <div style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {bindingsEntries.length === 0 ? (
-                      <span style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic', padding: '4px' }}>
-                        No local bindings declared in this scope.
+                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>
+                        No local bindings in this scope
                       </span>
                     ) : (
                       bindingsEntries.map(([name, binding]) => {
@@ -130,19 +138,19 @@ export const ScopePanel: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '4px 6px',
-                              borderRadius: '4px',
-                              backgroundColor: '#131a29',
-                              border: '1px solid rgba(255, 255, 255, 0.03)'
+                              padding: '5px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: 'var(--bg-panel)',
+                              border: '1px solid var(--border-subtle)'
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span
                                 style={{
-                                  fontSize: '10px',
-                                  color: '#64748b',
+                                  fontSize: '11px',
+                                  color: 'var(--text-muted)',
                                   fontFamily: 'var(--font-mono)',
-                                  width: '32px'
+                                  width: '36px'
                                 }}
                               >
                                 {binding.kind}
@@ -150,8 +158,8 @@ export const ScopePanel: React.FC = () => {
                               <span
                                 style={{
                                   fontSize: '12px',
-                                  fontWeight: 600,
-                                  color: '#f8fafc',
+                                  fontWeight: 500,
+                                  color: 'var(--text-primary)',
                                   fontFamily: 'var(--font-mono)'
                                 }}
                               >
@@ -182,18 +190,8 @@ function renderBindingValue(
 ): React.ReactNode {
   if (binding.state === 'uninitialized') {
     return (
-      <span
-        style={{
-          fontSize: '10px',
-          fontWeight: 600,
-          color: '#fb7185',
-          backgroundColor: 'rgba(244, 63, 94, 0.12)',
-          padding: '1px 5px',
-          borderRadius: '3px',
-          fontFamily: 'var(--font-mono)'
-        }}
-      >
-        &lt;TDZ / Uninitialized&gt;
+      <span className="badge badge-rose">
+        TDZ / Uninitialized
       </span>
     );
   }
@@ -201,52 +199,41 @@ function renderBindingValue(
   const val = binding.value;
 
   if (val === undefined) {
-    return <span style={{ color: '#64748b', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>undefined</span>;
+    return <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>undefined</span>;
   }
   if (val === null) {
-    return <span style={{ color: '#64748b', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>null</span>;
+    return <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>null</span>;
   }
   if (typeof val === 'number') {
-    return <span style={{ color: '#fbbf24', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{val}</span>;
+    return <span style={{ color: 'var(--accent-amber)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>{val}</span>;
   }
   if (typeof val === 'string') {
-    return <span style={{ color: '#34d399', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>&quot;{val}&quot;</span>;
+    return <span style={{ color: 'var(--accent-emerald)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>&quot;{val}&quot;</span>;
   }
   if (typeof val === 'boolean') {
-    return <span style={{ color: '#38bdf8', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{String(val)}</span>;
+    return <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>{String(val)}</span>;
   }
 
-  // Reference pointer
   if (val && typeof val === 'object' && val.__ref) {
     return (
       <button
+        type="button"
         onClick={() => {
           setSelectedHeapId(val.__ref);
           setActiveTabRight('heap');
         }}
-        title={`View Heap Object [${val.__ref}]`}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '3px',
-          backgroundColor: 'rgba(168, 85, 247, 0.15)',
-          color: '#c084fc',
-          border: '1px solid rgba(168, 85, 247, 0.35)',
-          padding: '1px 6px',
-          borderRadius: '3px',
-          fontSize: '11px',
-          fontFamily: 'var(--font-mono)',
-          cursor: 'pointer'
-        }}
+        title={`Inspect heap entity @${val.__ref}`}
+        className="badge badge-purple cf-btn"
+        style={{ cursor: 'pointer' }}
       >
-        <Box size={10} />
+        <Box size={11} strokeWidth={1.5} />
         <span>@{val.__ref}</span>
       </button>
     );
   }
 
   return (
-    <span style={{ color: '#cbd5e1', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>
       {JSON.stringify(val)}
     </span>
   );
@@ -261,6 +248,10 @@ function getScopeBadge(type: string): string {
     case 'block':
       return 'amber';
     default:
-      return 'cyan';
+      return 'neutral';
   }
+}
+
+function formatScopeType(type: string): string {
+  return type ? type.charAt(0).toUpperCase() + type.slice(1) : 'Scope';
 }
